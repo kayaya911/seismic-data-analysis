@@ -378,6 +378,7 @@ async function AnalysisMenu_Selection(a) {
         PageNo = 8;
     }
     else if ((a.id == "MainMenu_Settings") || (a.id == "Header_Settings")) {
+        document.getElementById('Run_Button_Div').classList.add('run-btn-hidden');
         document.getElementById("Parameters_Newmark").style.display = "flex";
     }
     

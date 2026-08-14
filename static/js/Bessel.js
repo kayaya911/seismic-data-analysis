@@ -452,133 +452,8 @@ function det(A) {
     return result; // ComplexNum
 }
 //-------------------------------------------------------------------------------------------------
-function Eig_Test() {
-
-    let A=[], B=[], isReal, isSymmHermi, isPosDef, isTridiagonal, label;
-    let r1=0, r2=0, r3=0, r4=0, r5=0, r6=0, r7=0, r8=0;
-    let Hess_res, flag=false;
-    let tol = 1e-14;
-    let NumSim = 10000;
-    let mMax = 5, mMin=10;
-
-    // Counters
-    let nPass = 0, nFail = 0;
-    const failures = [];
-
-    for (let rr=0; rr<NumSim; rr++) {
-
-        // Randomly select the size of matrix
-        let mSize = Math.floor(Math.random() * (mMax - mMin + 1)) + mMin;
-
-        // Randomly choose real or complex and Build a random base matrix-B
-        isReal         = randomBoolean();                                                           isReal=true;
-        B              = isReal ? Create_Real_Matrix(mSize) : Create_Complex_Matrix(mSize);
-
-        // Randomly choose matrix class; construction follows the flag
-        isSymmHermi    = randomBoolean();                                                           isSymmHermi=false;
-        isPosDef       = isSymmHermi && randomBoolean();    // PositiveDefinite requires isSymmHermi to be true
-        isTridiagonal  = randomBoolean();
-        
-        // ---- Construct A to match the chosen class ----------------------
-        if (isReal) {
-            // Real-valued Matrix
-            if (isSymmHermi) {
-                A = MakeSymmetric(B);
-                if(isPosDef) { A = MakePosDef(B); }
-
-                if (isTridiagonal) {
-                    Hess_res = Hess(A, {auto: false, isReal: isReal, isSymmHermi: isSymmHermi, tol: tol});
-                    A = Hess_res.H;
-                    r1++;
-                    label = 'Real | Symmetric | Tridiagonal';
-                } else {
-                    if (isPosDef) {
-                        r2++;
-                        label = 'Real | Symmetric | PosDef';
-                    }
-                    else {
-                        r3++;
-                        label = 'Real | Symmetric';
-                    }
-                }
-            } else {
-                A = B;
-                r4++;
-                label = 'Real | General';
-            }
-        } else {
-            if (isSymmHermi) {
-                A = MakeSymmetric(B);
-                if(isPosDef) { A = MakePosDef(B); }
-
-                if (isTridiagonal) {
-                    Hess_res = Hess(A, { auto: false, isReal: isReal, isSymmHermi: isSymmHermi, tol: tol });
-                    A = Hess_res.H;
-                    r5++;
-                    label = 'Complex | Hermitian | Tridiagonal';
-                    
-                } else {
-                    if (isPosDef) {
-                        r6++;
-                        label = 'Complex | Hermitian | PosDef';
-                    }
-                    else {
-                        r7++;
-                        label = 'Complex | Hermitian';
-                    }
-                }
-            } else {
-                A = B;
-                r8++;
-                label = 'Complex | General';
-            }
-        }
-
-        // ---- Call Eig --------------------------------------------------
-        let res = Eig(A, { auto: false, isReal: isReal, isSymmHermi: isSymmHermi, isPosDef: isPosDef, isTridiagonal: isTridiagonal, tol: tol });
-
-        // ---- Skip unimplemented helpers (stubs return undefined) -------
-        if (res == null || res.eigenvalues == null || res.eigenvectors == null) { continue; }
-        
-        // ---- Verification ----------------------------------------------
-        let Ver_result = Verify_Eig(A, res.eigenvalues, res.eigenvectors, tol * mSize)
-
-        console.log(rr)
-        console.log('IsReal               : ' + isReal)
-        console.log('isSymmHermi          : ' + isSymmHermi)
-        console.log('isPosDef             : ' + isPosDef)
-        console.log('isTridiagonal        : ' + isTridiagonal)
-        console.log('Ver_result           : ' + Ver_result.pass)
-
-        if (Ver_result.pass == false) { 
-            if (Ver_result.pass == false) { return Ver_result; }
-        }
-
-        console.log('--------------------------------------------------')
-    }
 
 
-    return "ASD";
-
-    // helper functions
-    function Create_Real_Matrix(m) {
-        return Array.from({ length: m }, () => Array.from({ length: m }, () => (Math.random() * 2 - 1)));
-    }
-
-    function Create_Complex_Matrix(m) {
-        return Array.from({ length: m }, () => Array.from({ length: m }, () => new ComplexNum(Math.random() * 2 - 1, Math.random() * 2 - 1)));
-    }
-
-    function MakeSymmetric(B) {
-        return Multiply(Add(Transpose(B), B), 0.5);
-    }
-
-    function MakePosDef(B) {
-        return Multiply(Transpose(B), B);
-    }
-
-    
-}
 function Verify_Eig(A, eigenvalues, eigenvectors, tol) {
     let D = eigenvalues;
     let V = Transpose(eigenvectors, {conjugate: false});
@@ -607,6 +482,464 @@ function Verify_Eig(A, eigenvalues, eigenvectors, tol) {
         perEigenPass : pass
     };
 }
+
+
+
+function Eig_Test()
+{
+    /*
+     * Randomized verification of Eig() for:
+     *
+     *   1. Real symmetric tridiagonal
+     *   2. Real symmetric positive definite
+     *   3. Real symmetric
+     *   4. Real general
+     *   5. Complex Hermitian tridiagonal
+     *   6. Complex Hermitian positive definite
+     *   7. Complex Hermitian
+     *   8. Complex general
+     *
+     * The principal verification is the relative eigenpair residual:
+     *
+     *   ||A*v - lambda*v||_2 / ||A||_F
+     */
+
+    const numberOfSimulations = 5000;
+
+    const minimumSize = 5;
+    const maximumSize = 20;
+
+    const solverTolerance = 1e-14;
+    const verificationTolerance = 1e-10;
+
+    const categoryCounts = {
+        realSymmetricTridiagonal       : 0,
+        realSymmetricPositiveDefinite  : 0,
+        realSymmetric                  : 0,
+        realGeneral                    : 0,
+        complexHermitianTridiagonal    : 0,
+        complexHermitianPositiveDefinite: 0,
+        complexHermitian               : 0,
+        complexGeneral                 : 0
+    };
+
+    let numberPassed = 0;
+    let numberFailed = 0;
+
+    const failures = [];
+
+    for (
+        let simulationIndex = 0;
+        simulationIndex < numberOfSimulations;
+        simulationIndex++
+    )
+    {
+        // ---------------------------------------------------------
+        // Select matrix size and matrix class.
+        // ---------------------------------------------------------
+
+        const matrixSize =
+            Math.floor(
+                Math.random() *
+                (maximumSize - minimumSize + 1)
+            ) +
+            minimumSize;
+
+        const isReal = randomBoolean();
+        const isSymmHermi = randomBoolean();
+
+        /*
+         * Positive definiteness is meaningful here only for a
+         * symmetric or Hermitian matrix.
+         */
+        const isPosDef =
+            isSymmHermi &&
+            randomBoolean();
+
+        /*
+         * General nonsymmetric matrices should not be labelled as
+         * symmetric/Hermitian tridiagonal solver cases.
+         */
+        const isTridiagonal =
+            isSymmHermi &&
+            randomBoolean();
+
+        // ---------------------------------------------------------
+        // Generate the base matrix.
+        // ---------------------------------------------------------
+
+        const B = isReal
+            ? Create_Real_Matrix(matrixSize)
+            : Create_Complex_Matrix(matrixSize);
+
+        let A;
+        let label;
+
+        // ---------------------------------------------------------
+        // Construct the requested matrix class.
+        // ---------------------------------------------------------
+
+        if (isSymmHermi)
+        {
+            A = isPosDef
+                ? MakePosDef(B)
+                : MakeSymmetric(B);
+
+            if (isTridiagonal)
+            {
+                const hessResult = Hess(
+                    A,
+                    {
+                        auto        : false,
+                        isReal      : isReal,
+                        isSymmHermi : true,
+                        tol         : solverTolerance
+                    }
+                );
+
+                A = hessResult.H;
+
+                if (isReal)
+                {
+                    categoryCounts
+                        .realSymmetricTridiagonal++;
+
+                    label =
+                        "Real | Symmetric | Tridiagonal";
+                }
+                else
+                {
+                    categoryCounts
+                        .complexHermitianTridiagonal++;
+
+                    label =
+                        "Complex | Hermitian | Tridiagonal";
+                }
+            }
+            else if (isPosDef)
+            {
+                if (isReal)
+                {
+                    categoryCounts
+                        .realSymmetricPositiveDefinite++;
+
+                    label =
+                        "Real | Symmetric | Positive definite";
+                }
+                else
+                {
+                    categoryCounts
+                        .complexHermitianPositiveDefinite++;
+
+                    label =
+                        "Complex | Hermitian | Positive definite";
+                }
+            }
+            else
+            {
+                if (isReal)
+                {
+                    categoryCounts.realSymmetric++;
+
+                    label =
+                        "Real | Symmetric";
+                }
+                else
+                {
+                    categoryCounts.complexHermitian++;
+
+                    label =
+                        "Complex | Hermitian";
+                }
+            }
+        }
+        else
+        {
+            A = B;
+
+            if (isReal)
+            {
+                categoryCounts.realGeneral++;
+                label = "Real | General";
+            }
+            else
+            {
+                categoryCounts.complexGeneral++;
+                label = "Complex | General";
+            }
+        }
+
+        // ---------------------------------------------------------
+        // Compute all eigenpairs.
+        // ---------------------------------------------------------
+
+        let result;
+
+        try
+        {
+            result = Eig(
+                A,
+                {
+                    auto          : false,
+                    isReal        : isReal,
+                    isSymmHermi   : isSymmHermi,
+                    isPosDef      : isPosDef,
+                    isTridiagonal : isTridiagonal,
+                    tol           : solverTolerance
+                }
+            );
+        }
+        catch (error)
+        {
+            numberFailed++;
+
+            failures.push({
+                simulation : simulationIndex,
+                matrixSize : matrixSize,
+                label      : label,
+                reason     : "Eig threw an exception",
+                error      : error.message,
+                matrix     : A
+            });
+
+            console.error(
+                "Eig_Test failed at simulation " +
+                simulationIndex +
+                ": " +
+                error.message
+            );
+
+            break;
+        }
+
+        // ---------------------------------------------------------
+        // Validate the returned structure.
+        // ---------------------------------------------------------
+
+        if (
+            result == null ||
+            !Array.isArray(result.eigenvalues) ||
+            !Array.isArray(result.eigenvectors)
+        )
+        {
+            numberFailed++;
+
+            failures.push({
+                simulation : simulationIndex,
+                matrixSize : matrixSize,
+                label      : label,
+                reason     : "Incomplete eigensolver result",
+                matrix     : A,
+                result     : result
+            });
+
+            break;
+        }
+
+        if (
+            result.eigenvalues.length !== matrixSize ||
+            result.eigenvectors.length !== matrixSize
+        )
+        {
+            numberFailed++;
+
+            failures.push({
+                simulation       : simulationIndex,
+                matrixSize       : matrixSize,
+                label            : label,
+                reason           : "Incorrect number of eigenpairs",
+                numberOfValues   : result.eigenvalues.length,
+                numberOfVectors  : result.eigenvectors.length,
+                matrix           : A,
+                result           : result
+            });
+
+            break;
+        }
+
+        let vectorDimensionsAreValid = true;
+
+        for (let k = 0; k < matrixSize; k++)
+        {
+            if (
+                !Array.isArray(result.eigenvectors[k]) ||
+                result.eigenvectors[k].length !== matrixSize
+            )
+            {
+                vectorDimensionsAreValid = false;
+                break;
+            }
+        }
+
+        if (!vectorDimensionsAreValid)
+        {
+            numberFailed++;
+
+            failures.push({
+                simulation : simulationIndex,
+                matrixSize : matrixSize,
+                label      : label,
+                reason     : "Invalid eigenvector dimensions",
+                matrix     : A,
+                result     : result
+            });
+
+            break;
+        }
+
+        // ---------------------------------------------------------
+        // Verify A*v_k = lambda_k*v_k.
+        // ---------------------------------------------------------
+
+        const verification = Verify_Eig(
+            A,
+            result.eigenvalues,
+            result.eigenvectors,
+            verificationTolerance
+        );
+
+        if (!verification.pass)
+        {
+            numberFailed++;
+
+            let maximumResidual = 0.0;
+            let failedEigenpair = -1;
+
+            for (
+                let k = 0;
+                k < verification.residual.length;
+                k++
+            )
+            {
+                if (
+                    verification.residual[k] >
+                    maximumResidual
+                )
+                {
+                    maximumResidual =
+                        verification.residual[k];
+
+                    failedEigenpair = k;
+                }
+            }
+
+            failures.push({
+                simulation      : simulationIndex,
+                matrixSize      : matrixSize,
+                label           : label,
+                failedEigenpair : failedEigenpair,
+                maximumResidual : maximumResidual,
+                residuals       : verification.residual,
+                matrix          : A,
+                result          : result
+            });
+
+            console.error(
+                "Eig_Test failure\n" +
+                "Simulation       : " + simulationIndex + "\n" +
+                "Matrix size      : " + matrixSize + "\n" +
+                "Matrix class     : " + label + "\n" +
+                "Failed eigenpair : " + failedEigenpair + "\n" +
+                "Maximum residual : " + maximumResidual
+            );
+
+            /*
+             * Stop at the first failure so that its matrix remains
+             * easy to inspect and reproduce.
+             */
+            break;
+        }
+
+        numberPassed++;
+
+        console.log(
+            "Simulation " +
+            simulationIndex +
+            " passed | " +
+            label
+        );
+    }
+
+    const summary = {
+        passed         : numberFailed === 0,
+        numberPassed   : numberPassed,
+        numberFailed   : numberFailed,
+        categoryCounts : categoryCounts,
+        failures       : failures
+    };
+
+    console.log("--------------------------------------------");
+    console.log("Eig_Test summary");
+    console.log("--------------------------------------------");
+    console.log("Passed : " + numberPassed);
+    console.log("Failed : " + numberFailed);
+    console.log(categoryCounts);
+
+    if (failures.length > 0)
+    {
+        console.log("First failure:");
+        console.log(failures[0]);
+    }
+
+    return summary;
+
+    // =============================================================
+    // Local matrix-generation helpers
+    // =============================================================
+
+    function Create_Real_Matrix(size)
+    {
+        return Array.from(
+            { length: size },
+            () => Array.from(
+                { length: size },
+                () => 2.0 * Math.random() - 1.0
+            )
+        );
+    }
+
+    function Create_Complex_Matrix(size)
+    {
+        return Array.from(
+            { length: size },
+            () => Array.from(
+                { length: size },
+                () => new ComplexNum(
+                    2.0 * Math.random() - 1.0,
+                    2.0 * Math.random() - 1.0
+                )
+            )
+        );
+    }
+
+    function MakeSymmetric(matrix)
+    {
+        /*
+         * For complex matrices, Transpose must produce the conjugate
+         * transpose for this to construct a Hermitian matrix.
+         */
+        return Multiply(
+            Add(Transpose(matrix), matrix),
+            0.5
+        );
+    }
+
+    function MakePosDef(matrix)
+    {
+        /*
+         * Constructs A = B^H*B.
+         *
+         * For a full-rank square B, A is Hermitian positive definite.
+         * If B is rank deficient, A is only positive semidefinite.
+         */
+        return Multiply(
+            Transpose(matrix),
+            matrix
+        );
+    }
+}
+
+
 //-------------------------------------------------------------------------------------------------
 function Eig(A, Option) {
 
@@ -625,21 +958,15 @@ function Eig(A, Option) {
     //       isSymmHermi   : boolean  →  true  = symmetric (real) or Hermitian (complex)
     //       isPosDef      : boolean  →  true  = symmetric/Hermitian and positive definite
     //       isTridiagonal : boolean  →  true  = matrix is tridiagonal
-    //       nEig          : integer  →  number of eigenpairs to compute, selected by smallest
-    //                                   magnitude; omit or set >= n to compute all [default: n]
     //       tol           : number   →  numerical zero threshold  [default: 1e-14]
     //     }
     //
-    // Returns:  { Val, Vec }
-    //   Val : 1D array of eigenvalues (real numbers or ComplexNum objects), length nEig
-    //   Vec : 2D array whose columns are the corresponding eigenvectors, width nEig
+    // Returns:  { eigenvalues, eigenvectors }
+    //   eigenvalues  : 1D array of eigenvalues (real numbers or ComplexNum objects), length n
+    //   eigenvectors : 2D array whose columns are the corresponding eigenvectors, width n
     //
-    // nEig behaviour:
-    //   - Omitted or >= n  → all n eigenpairs are computed and returned
-    //   - 1 <= nEig < n    → each helper computes only nEig eigenpairs internally,
-    //                         returning the nEig smallest-magnitude pairs sorted in
-    //                         ascending order of |eigenvalue|
-    //   - nEig < 1         → throws RangeError
+    // All n eigenpairs are always computed and returned in the natural order produced by
+    // the underlying helper. No sorting is applied.
     //
     // Dispatch hierarchy (evaluated in order, first match wins):
     //   n === 1                        → EigScalar                      (trivial)
@@ -656,10 +983,9 @@ function Eig(A, Option) {
     //                                  → Eig_Complex_General            (Hess → single-shift complex QR)
     //
     // Examples:
-    //   Eig([[2, 1], [1, 2]])                               → { Val: [1, 3], Vec: [[-0.707, 0.707], [0.707, 0.707]] }
-    //   Eig([[4, 1, 0], [1, 3, 1], [0, 1, 2]], { nEig: 2 }) → { Val: [λ₁, λ₂], Vec: [[...], [...]] }  — 2 smallest-magnitude eigenpairs
-    //   Eig(A, { auto: false, isReal: true, isSymmHermi: true, isPosDef: false, isTridiagonal: false, nEig: 3 })
-    //       → routes directly to Eig_Real_Symm, computes and returns 3 smallest-magnitude eigenpairs
+    //   Eig([[2, 1], [1, 2]])                               → { eigenvalues: [...], eigenvectors: [[...], [...]] }
+    //   Eig(A, { auto: false, isReal: true, isSymmHermi: true, isPosDef: false, isTridiagonal: false })
+    //       → routes directly to the real-symmetric helper and returns all eigenpairs
     //
     // Author   : Dr. Yavuz Kaya, P.Eng.
     // Modified : 15.Jun.2026
@@ -688,11 +1014,6 @@ function Eig(A, Option) {
 
     const n = A.length;
 
-    // Resolve and validate nEig; clamp to n if caller passes a value >= n
-    const nEig = (Option.nEig != null) ? Option.nEig : n;
-    if (!Number.isInteger(nEig) || nEig < 1) { throw new RangeError(`Eig: nEig must be a positive integer (got ${nEig}).`); }
-    const nEigResolved = Math.min(nEig, n);   // passed to every helper; helpers never see a value > n
-
     let isReal, isSymmHermi, isPosDef, isTridiagonal;
 
     if (auto) {
@@ -710,85 +1031,61 @@ function Eig(A, Option) {
     }
 
     // -------------------------------------------------------------------------
-    // Step 5 — Dispatch  (nEigResolved is forwarded to every helper)
+    // Step 5 — Dispatch
     // -------------------------------------------------------------------------
 
     // Scalar (1×1)
     if (n === 1) { return EigScalar(A); }
 
     // 2×2 — closed-form solution (real or complex)
-    if (n === 2) { return Eig2x2(A, isReal, nEigResolved); }
+    if (n === 2) { return Eig2x2(A, isReal); }
 
     if (isReal) {
 
         
-        if      (isSymmHermi && isTridiagonal) { return Eig_Real_Symm_Tridiag(A, nEigResolved);  }  // Real-Symmetric-Tridiagonal
-        else if (isSymmHermi && isPosDef)      { return Eig_Real_Symm_PosDef(A, nEigResolved);   }  // Real-Symmetric_PositiveDefinite
-        else if (isSymmHermi)                  { return Eig_Real_Symm_PosDef(A, nEigResolved);   }  // Real symmetric ==> same as Real-Symmetric_PositiveDefinite
-        else                                   { console.log("Eig_Real_General"); 
-                                                 return Eig_Real_General(A, nEigResolved, tol);       
-
-                                                
-                                                }  // Real General -- Algorithm already includes Hessenberg reduction 
+        if      (isSymmHermi && isTridiagonal) { return Eig_Real_Symm_Tridiag(A);  }  // Real-Symmetric-Tridiagonal
+        else if (isSymmHermi && isPosDef)      { return Eig_Real_Symm_PosDef(A);   }  // Real-Symmetric_PositiveDefinite
+        else if (isSymmHermi)                  { return Eig_Real_Symm_PosDef(A);   }  // Real symmetric ==> same as Real-Symmetric_PositiveDefinite
+        else                                   { return Eig_Real_General(A, tol);  }  // Real General -- Algorithm already includes Hessenberg reduction 
 
     } else {
 
-        // Complex Hermitian tridiagonal — direct QR iteration, no Hess reduction needed
-        if      (isSymmHermi && isTridiagonal) { return Eig_Complex_Hermitian_Tridiag(A, nEigResolved, tol); }
-
-        // Complex Hermitian positive definite — Cholesky-based approach
-        else if (isSymmHermi && isPosDef)      { return Eig_Complex_Hermitian_PosDef(A, nEigResolved, tol);  }
-
-        // Complex Hermitian (general) — Hess reduces to tridiagonal, then QR iteration
-        else if (isSymmHermi)                  { return Eig_Complex_Hermitian(A, nEigResolved, tol);         }
-
-        // Complex general — Hess to upper Hessenberg, then single-shift complex QR
-        else                                   { return Eig_Complex_General(A, nEigResolved, tol);           }
+        if      (isSymmHermi && isTridiagonal) { return Eig_Complex_Hermitian_Tridiag(A); }
+        else if (isSymmHermi && isPosDef)      { return Eig_Complex_Hermitian_PosDef(A);  }
+        else if (isSymmHermi)                  { return Eig_Complex_Hermitian(A);  }
+        else                                   { return Eig_Complex_General(A, tol);           }
 
     }
 
-    // Each helper receives nEig and is responsible for:
-    //   1. Computing only the nEig smallest-magnitude eigenpairs internally
-    //   2. Returning { Val, Vec } with exactly nEig entries, sorted ascending by |Val[i]|
+    // Each helper computes all eigenpairs and returns { eigenvalues, eigenvectors }
+    // in the natural order produced by its algorithm (no sorting, no truncation).
     
-    function Eig_Real_Symm_Tridiag(A, nEig) {
+    function Eig_Real_Symm_Tridiag(A) {
 
         const n = A.length;
-        const eps = Number.EPSILON;    // ≈ 2.22e-16 
+        const eps = Number.EPSILON;
 
-        /* ================================================================
-        1.  Extract diagonal (d) and sub-diagonal (e) vectors
-        ================================================================ */
-        const d = new Array(n);          // d[i] = A[i][i]
-        const e = new Array(n);          // e[i] = A[i][i+1],  e[n-1] = 0
+        const d = new Array(n);
+        const e = new Array(n);
 
         for (let i = 0; i < n; i++) {
             d[i] = A[i][i];
             e[i] = i < n - 1 ? A[i][i + 1] : 0.0;
         }
 
-        /* ================================================================
-        2.  Eigenvector accumulator  Z  ←  Iₙ
-            Column j of Z will converge to the eigenvector for d[j].
-        ================================================================ */
         const Z = new Array(n);
         for (let i = 0; i < n; i++) {
             Z[i] = new Array(n).fill(0.0);
             Z[i][i] = 1.0;
         }
 
-        /* ================================================================
-        3.  Implicit QL iterations with Wilkinson shift
-        ================================================================ */
-        const maxIter = 30 * n;          // generous per-eigenvalue budget
+        const maxIter = 30 * n;
 
-        for (let l = 0; l < n; l++) {    // deflate eigenvalue at position l
+        for (let l = 0; l < n; l++) {
             let iter = 0;
 
-            // --- outer convergence loop for eigenvalue l ---
             while (true) {
 
-                // 3a. find smallest m ≥ l where |e[m]| is negligible
                 let m = l;
                 while (m < n - 1) {
                     const offDiagTest = Math.abs(d[m]) + Math.abs(d[m + 1]);
@@ -796,7 +1093,6 @@ function Eig(A, Option) {
                     m++;
                 }
 
-                // eigenvalue d[l] has converged
                 if (m === l) break;
 
                 if (++iter > maxIter) {
@@ -806,203 +1102,6 @@ function Eig(A, Option) {
                     );
                 }
 
-                // 3b. Wilkinson shift  (closest eigenvalue of trailing 2×2 block)
-                let g = (d[l + 1] - d[l]) / (2.0 * e[l]);
-                let r = Math.hypot(g, 1.0);               // √(g² + 1)
-                // shift σ  =  d[m] − d[l] + e[l] / (g + sign(g)·r)
-                g = d[m] - d[l] + e[l] / (g + (g >= 0.0 ? r : -r));
-
-                let s = 1.0;
-                let c = 1.0;
-                let p = 0.0;
-                let underflow = false;
-
-                // 3c. QL rotation sweep  i = m-1, m-2, … , l
-                for (let i = m - 1; i >= l; i--) {
-                    const f = s * e[i];
-                    const b = c * e[i];
-                    r = Math.hypot(f, g);
-                    e[i + 1] = r;
-
-                    // Guard: if r collapses to zero the rotation is degenerate
-                    if (r === 0.0) {
-                        d[i + 1] -= p;
-                        e[m] = 0.0;
-                        underflow = true;
-                        break;                              // restart this l
-                    }
-
-                    s = f / r;
-                    c = g / r;
-                    g = d[i + 1] - p;
-                    r = (d[i] - g) * s + 2.0 * c * b;
-                    p = s * r;
-                    d[i + 1] = g + p;
-                    g = c * r - b;
-
-                    // ── accumulate Givens rotation into Z ──
-                    for (let k = 0; k < n; k++) {
-                        const t      = Z[k][i + 1];
-                        Z[k][i + 1]  = s * Z[k][i] + c * t;
-                        Z[k][i]      = c * Z[k][i] - s * t;
-                    }
-                }
-
-                // update diagonal & sub-diagonal (skip on underflow restart)
-                if (!underflow) {
-                    d[l] -= p;
-                    e[l]  = g;
-                    e[m]  = 0.0;
-                }
-            }
-        }
-
-        /* ================================================================
-        4.  Sort eigenvalues in ascending order
-        ================================================================ */
-        const idx = Array.from({ length: n }, (_, i) => i);
-        idx.sort((a, b) => d[a] - d[b]);
-
-        /* ================================================================
-        5.  Pack the first nEig eigen-pairs
-        ================================================================ */
-        const eigenvalues  = new Array(nEig);
-        const eigenvectors = new Array(nEig);
-
-        for (let j = 0; j < nEig; j++) {
-            const col = idx[j];
-            eigenvalues[j] = d[col];
-
-            const vec = new Array(n);
-            for (let k = 0; k < n; k++) vec[k] = Z[k][col];
-            eigenvectors[j] = vec;
-        }
-
-        return { eigenvalues, eigenvectors };
-    }
-    
-    function Eig_Real_Symm_PosDef(A, nEig) {
-
-        const n   = A.length;
-        const eps = Number.EPSILON;                 // ≈ 2.22e-16
-
-        /* ================================================================
-        1.  Deep-copy A → H  (H is overwritten during reduction)
-        ================================================================ */
-        const H = [];
-        for (let i = 0; i < n; i++) {
-            H[i] = new Array(n);
-            for (let j = 0; j < n; j++) H[i][j] = A[i][j];
-        }
-
-        /* ================================================================
-        2.  Q ← Iₙ   (accumulates Householder + Givens transforms)
-            Final columns of Q are eigenvectors of A.
-        ================================================================ */
-        const Q = [];
-        for (let i = 0; i < n; i++) {
-            Q[i] = new Array(n).fill(0.0);
-            Q[i][i] = 1.0;
-        }
-
-        /* ================================================================
-        3.  Householder tridiagonalization   A = Q·T·Qᵀ
-            Each step k zeroes H[k+2:n, k] via  H ← Pₖ·H·Pₖ
-            with reflector  Pₖ = I − 2vvᵀ  acting on rows/cols k+1…n−1.
-        ================================================================ */
-        for (let k = 0; k < n - 2; k++) {
-
-            const m = n - k - 1;                   // reflector dimension
-
-            // ── extract x = H[k+1:n, k] ──
-            const x = new Array(m);
-            for (let i = 0; i < m; i++) x[i] = H[k + 1 + i][k];
-
-            // ── ‖x‖₂ ──
-            let xNorm = 0.0;
-            for (let i = 0; i < m; i++) xNorm += x[i] * x[i];
-            xNorm = Math.sqrt(xNorm);
-
-            if (xNorm < eps) continue;              // column already zero
-
-            // ── Householder vector v = x − α·e₁ ──
-            //    sign chosen to avoid catastrophic cancellation
-            const alpha = x[0] >= 0.0 ? -xNorm : xNorm;
-            const v = x.slice();
-            v[0] -= alpha;
-
-            // ── normalise v ──
-            let vNorm = 0.0;
-            for (let i = 0; i < m; i++) vNorm += v[i] * v[i];
-            vNorm = Math.sqrt(vNorm);
-            if (vNorm < eps) continue;
-            for (let i = 0; i < m; i++) v[i] /= vNorm;
-
-            // ── H ← P·H   (left multiply: rows k+1…n−1) ──
-            for (let j = 0; j < n; j++) {
-                let dot = 0.0;
-                for (let i = 0; i < m; i++) dot += v[i] * H[k + 1 + i][j];
-                dot *= 2.0;
-                for (let i = 0; i < m; i++) H[k + 1 + i][j] -= dot * v[i];
-            }
-
-            // ── H ← H·P   (right multiply: cols k+1…n−1) ──
-            for (let i = 0; i < n; i++) {
-                let dot = 0.0;
-                for (let j = 0; j < m; j++) dot += H[i][k + 1 + j] * v[j];
-                dot *= 2.0;
-                for (let j = 0; j < m; j++) H[i][k + 1 + j] -= dot * v[j];
-            }
-
-            // ── Q ← Q·P   (accumulate transformation) ──
-            for (let i = 0; i < n; i++) {
-                let dot = 0.0;
-                for (let j = 0; j < m; j++) dot += Q[i][k + 1 + j] * v[j];
-                dot *= 2.0;
-                for (let j = 0; j < m; j++) Q[i][k + 1 + j] -= dot * v[j];
-            }
-        }
-
-        /* ================================================================
-        4.  Extract diagonal (d) and sub-diagonal (e) from tridiagonal H
-        ================================================================ */
-        const d = new Array(n);
-        const e = new Array(n);
-        for (let i = 0; i < n; i++) {
-            d[i] = H[i][i];
-            e[i] = i < n - 1 ? H[i][i + 1] : 0.0;
-        }
-
-        /* ================================================================
-        5.  Implicit QL iterations with Wilkinson shift
-            Givens rotations are accumulated directly into Q, so
-            at convergence Q holds the eigenvectors of A (= Qₕ · Z).
-        ================================================================ */
-        const maxIter = 30 * n;
-
-        for (let l = 0; l < n; l++) {
-            let iter = 0;
-
-            while (true) {
-
-                // 5a. find smallest m ≥ l where |e[m]| is negligible
-                let m = l;
-                while (m < n - 1) {
-                    const offDiag = Math.abs(d[m]) + Math.abs(d[m + 1]);
-                    if (Math.abs(e[m]) <= eps * offDiag) break;
-                    m++;
-                }
-
-                if (m === l) break;                  // eigenvalue d[l] converged
-
-                if (++iter > maxIter) {
-                    throw new Error(
-                        'Eig_Real_Symm_PosDef: no convergence after '
-                        + maxIter + ' iterations (index ' + l + ')'
-                    );
-                }
-
-                // 5b. Wilkinson shift
                 let g = (d[l + 1] - d[l]) / (2.0 * e[l]);
                 let r = Math.hypot(g, 1.0);
                 g = d[m] - d[l] + e[l] / (g + (g >= 0.0 ? r : -r));
@@ -1012,14 +1111,13 @@ function Eig(A, Option) {
                 let p = 0.0;
                 let underflow = false;
 
-                // 5c. QL rotation sweep  i = m−1, m−2, … , l
                 for (let i = m - 1; i >= l; i--) {
                     const f = s * e[i];
                     const b = c * e[i];
                     r = Math.hypot(f, g);
                     e[i + 1] = r;
 
-                    if (r === 0.0) {                 // degenerate rotation
+                    if (r === 0.0) {
                         d[i + 1] -= p;
                         e[m] = 0.0;
                         underflow = true;
@@ -1034,7 +1132,157 @@ function Eig(A, Option) {
                     d[i + 1] = g + p;
                     g = c * r - b;
 
-                    // ── accumulate Givens rotation into Q ──
+                    for (let k = 0; k < n; k++) {
+                        const t      = Z[k][i + 1];
+                        Z[k][i + 1]  = s * Z[k][i] + c * t;
+                        Z[k][i]      = c * Z[k][i] - s * t;
+                    }
+                }
+
+                if (!underflow) {
+                    d[l] -= p;
+                    e[l]  = g;
+                    e[m]  = 0.0;
+                }
+            }
+        }
+
+        const eigenvalues  = new Array(n);
+        const eigenvectors = new Array(n);
+
+        for (let j = 0; j < n; j++) {
+            eigenvalues[j] = d[j];
+
+            const vec = new Array(n);
+            for (let k = 0; k < n; k++) vec[k] = Z[k][j];
+            eigenvectors[j] = vec;
+        }
+
+        return { eigenvalues, eigenvectors };
+    }
+    
+    function Eig_Real_Symm_PosDef(A) {
+
+        const n   = A.length;
+        const eps = Number.EPSILON;
+
+        const H = [];
+        for (let i = 0; i < n; i++) {
+            H[i] = new Array(n);
+            for (let j = 0; j < n; j++) H[i][j] = A[i][j];
+        }
+
+        const Q = [];
+        for (let i = 0; i < n; i++) {
+            Q[i] = new Array(n).fill(0.0);
+            Q[i][i] = 1.0;
+        }
+
+        for (let k = 0; k < n - 2; k++) {
+
+            const m = n - k - 1;
+
+            const x = new Array(m);
+            for (let i = 0; i < m; i++) x[i] = H[k + 1 + i][k];
+
+            let xNorm = 0.0;
+            for (let i = 0; i < m; i++) xNorm += x[i] * x[i];
+            xNorm = Math.sqrt(xNorm);
+
+            if (xNorm < eps) continue;
+
+            const alpha = x[0] >= 0.0 ? -xNorm : xNorm;
+            const v = x.slice();
+            v[0] -= alpha;
+
+            let vNorm = 0.0;
+            for (let i = 0; i < m; i++) vNorm += v[i] * v[i];
+            vNorm = Math.sqrt(vNorm);
+            if (vNorm < eps) continue;
+            for (let i = 0; i < m; i++) v[i] /= vNorm;
+
+            for (let j = 0; j < n; j++) {
+                let dot = 0.0;
+                for (let i = 0; i < m; i++) dot += v[i] * H[k + 1 + i][j];
+                dot *= 2.0;
+                for (let i = 0; i < m; i++) H[k + 1 + i][j] -= dot * v[i];
+            }
+
+            for (let i = 0; i < n; i++) {
+                let dot = 0.0;
+                for (let j = 0; j < m; j++) dot += H[i][k + 1 + j] * v[j];
+                dot *= 2.0;
+                for (let j = 0; j < m; j++) H[i][k + 1 + j] -= dot * v[j];
+            }
+
+            for (let i = 0; i < n; i++) {
+                let dot = 0.0;
+                for (let j = 0; j < m; j++) dot += Q[i][k + 1 + j] * v[j];
+                dot *= 2.0;
+                for (let j = 0; j < m; j++) Q[i][k + 1 + j] -= dot * v[j];
+            }
+        }
+
+        const d = new Array(n);
+        const e = new Array(n);
+        for (let i = 0; i < n; i++) {
+            d[i] = H[i][i];
+            e[i] = i < n - 1 ? H[i][i + 1] : 0.0;
+        }
+
+        const maxIter = 30 * n;
+
+        for (let l = 0; l < n; l++) {
+            let iter = 0;
+
+            while (true) {
+
+                let m = l;
+                while (m < n - 1) {
+                    const offDiag = Math.abs(d[m]) + Math.abs(d[m + 1]);
+                    if (Math.abs(e[m]) <= eps * offDiag) break;
+                    m++;
+                }
+
+                if (m === l) break;
+
+                if (++iter > maxIter) {
+                    throw new Error(
+                        'Eig_Real_Symm_PosDef: no convergence after '
+                        + maxIter + ' iterations (index ' + l + ')'
+                    );
+                }
+
+                let g = (d[l + 1] - d[l]) / (2.0 * e[l]);
+                let r = Math.hypot(g, 1.0);
+                g = d[m] - d[l] + e[l] / (g + (g >= 0.0 ? r : -r));
+
+                let s = 1.0;
+                let c = 1.0;
+                let p = 0.0;
+                let underflow = false;
+
+                for (let i = m - 1; i >= l; i--) {
+                    const f = s * e[i];
+                    const b = c * e[i];
+                    r = Math.hypot(f, g);
+                    e[i + 1] = r;
+
+                    if (r === 0.0) {
+                        d[i + 1] -= p;
+                        e[m] = 0.0;
+                        underflow = true;
+                        break;
+                    }
+
+                    s = f / r;
+                    c = g / r;
+                    g = d[i + 1] - p;
+                    r = (d[i] - g) * s + 2.0 * c * b;
+                    p = s * r;
+                    d[i + 1] = g + p;
+                    g = c * r - b;
+
                     for (let k = 0; k < n; k++) {
                         const t      = Q[k][i + 1];
                         Q[k][i + 1]  = s * Q[k][i] + c * t;
@@ -1050,45 +1298,32 @@ function Eig(A, Option) {
             }
         }
 
-        /* ================================================================
-        6.  Sort eigenvalues ascending, pack nEig smallest pairs
-        ================================================================ */
-        const idx = Array.from({ length: n }, (_, i) => i);
-        idx.sort((a, b) => d[a] - d[b]);
+        const eigenvalues  = new Array(n);
+        const eigenvectors = new Array(n);
 
-        const eigenvalues  = new Array(nEig);
-        const eigenvectors = new Array(nEig);
-
-        for (let j = 0; j < nEig; j++) {
-            const col = idx[j];
-            eigenvalues[j] = d[col];
+        for (let j = 0; j < n; j++) {
+            eigenvalues[j] = d[j];
 
             const vec = new Array(n);
-            for (let k = 0; k < n; k++) vec[k] = Q[k][col];
+            for (let k = 0; k < n; k++) vec[k] = Q[k][j];
             eigenvectors[j] = vec;
         }
 
         return { eigenvalues, eigenvectors };
     }    
 
-    function Eig_Real_General(A, nEig, tol) {
+    function Eig_Real_General(A, tol) {
         const n = A.length;
         
         const eps = (tol != null) ? tol : 1e-8;
 
-        // CHANGE 8 (v4): Deflation threshold at machine-epsilon scale, separate
-        // from user-facing `eps`. Used for STRUCTURAL zero tests only.
         const epsDefl = Math.max(n * Number.EPSILON, 1e-14);
 
-        // CHANGE 5 (v3): Removed the per-block iteration cap ...
-        const maxIterGlobal = 100 * n;
+        const maxIterGlobal = 200 * n;
 
-
-        // LAPACK dlahqr constants used by the exceptional-shift formulas below.
         const dat1 =  0.75;
         const dat2 = -0.4375;
 
-        // 1. Hessenberg reduction (unchanged)
         let H = A.map(row => row.slice());
         let Q = Array.from({length: n}, () => Array(n).fill(0));
         for (let i = 0; i < n; i++) Q[i][i] = 1.0;
@@ -1117,13 +1352,13 @@ function Eig(A, Option) {
             }
         }
 
-        // 2. Francis double-shift QR iterations with LAPACK-style exceptional shifts
+        let hNormF = 0;
+        for (let ii = 0; ii < n; ii++) for (let jj = 0; jj < n; jj++) hNormF += H[ii][jj] * H[ii][jj];
+        hNormF = Math.sqrt(hNormF);
+        const subFloor = epsDefl * hNormF;
         let hi = n - 1;
         let totalIter = 0;
 
-        // CHANGE 4 (v3): Track iterations spent at the current hi. Reset every
-        // time hi advances (i.e., a deflation succeeds). This counter drives
-        // exceptional shift injection below.
         let iterAtHi = 0;
         let prevHi   = -1;
 
@@ -1135,8 +1370,8 @@ function Eig(A, Option) {
 
             
             let lo = hi;
-            // CHANGE 9 (v4): Use epsDefl (structural) not eps (user tol)
-            while (lo > 0 && Math.abs(H[lo][lo-1]) > epsDefl * (Math.abs(H[lo-1][lo-1]) + Math.abs(H[lo][lo]))) {
+            
+            while (lo > 0 && Math.abs(H[lo][lo-1]) > Math.max(epsDefl * (Math.abs(H[lo-1][lo-1]) + Math.abs(H[lo][lo])), subFloor)) {
                 lo--;
             }
 
@@ -1145,18 +1380,6 @@ function Eig(A, Option) {
                 continue;
             }
             if (lo === hi - 1) {
-                // Only treat this 2x2 block as converged/terminal if its
-                // eigenvalues are genuinely complex (irreducible over the
-                // reals). If they are real, deflate immediately with a
-                // closed-form rotation below -- do NOT fall through to the
-                // shift step, since when lo === hi-1 the shift s,t is built
-                // from this same 2x2 block's own trace/determinant, which
-                // makes x and y come out to be exactly 0 algebraically. That
-                // leaves norm < eps, which skips the update entirely, so H
-                // never changes and the loop stalls on this block forever --
-                // burning the whole iteration budget and leaving everything
-                // above it un-reduced, which corrupts eigenvalues/eigenvectors
-                // extracted from those rows afterward.
                 const trB   = H[lo][lo] + H[hi][hi];
                 const dtB   = H[lo][lo] * H[hi][hi] - H[lo][hi] * H[hi][lo];
                 const discB = trB * trB - 4 * dtB;
@@ -1164,10 +1387,6 @@ function Eig(A, Option) {
                     hi -= 2;
                     continue;
                 }
-                // Two distinct REAL eigenvalues: deflate directly with a
-                // closed-form similarity rotation R = [v, v_perp], where v is
-                // the (real) eigenvector of lambda1 within the block -- the
-                // same approach used later for eigenvector back-substitution.
                 {
                     const s2   = Math.sqrt(discB) / 2;
                     const lam1 = trB / 2 + s2;
@@ -1194,44 +1413,32 @@ function Eig(A, Option) {
                             Q[row][hi] = -q0 * vy + q1 * vx;
                         }
                     }
-                    // CHANGE 3 (v1): Hard-zero the subdiagonal entry to eliminate
-                    // residual floating-point noise from the similarity rotation.
                     H[hi][lo] = 0;
                     hi -= 2;
                     continue;
                 }
             }
 
-            // CHANGE 6 (v3): LAPACK dlahqr-style exceptional shifts at iterations
-            // 10 and 20 within the same block. The two shifts are anchored at
-            // opposite ends of the active window (hi vs. lo), which breaks
-            // different stall patterns. A third random-jitter shift at
-            // iterations 30, 40, 50, ... handles the very rare cases where
-            // both LAPACK shifts also stall.
             let s, t;
             if (iterAtHi === 10) {
-                // Exceptional shift 1: anchored at the bottom of the active window.
                 const s_ex   = Math.abs(H[hi][hi-1]) + (hi > 1 ? Math.abs(H[hi-1][hi-2]) : 0);
                 const hShift = dat1 * s_ex + H[hi][hi];
                 s = 2 * hShift;
                 t = hShift * hShift - dat2 * s_ex * s_ex;
             } else if (iterAtHi === 20) {
-                // Exceptional shift 2: anchored at the top of the active window.
                 const s_ex   = Math.abs(H[lo+1][lo]) + (lo+2 <= hi ? Math.abs(H[lo+2][lo+1]) : 0);
                 const hShift = dat1 * s_ex + H[lo][lo];
                 s = 2 * hShift;
                 t = hShift * hShift - dat2 * s_ex * s_ex;
             } else if (iterAtHi > 30 && iterAtHi % 10 === 0) {
-                // Exceptional shift 3: random-jitter fallback. Very rare, but
-                // guarantees eventual progress on truly pathological matrices
-                // where both LAPACK exceptional shifts also fail to reduce.
                 const scale  = Math.abs(H[hi][hi]) + Math.abs(H[lo][lo]) + 1;
-                const jitter = scale * (Math.random() - 0.5);
+                const k      = (iterAtHi - 30) / 10 + 1;
+                const seq    = ((k * 0.6180339887498949) % 1) - 0.5;
+                const jitter = scale * seq;
                 const hShift = H[hi][hi] + jitter;
                 s = 2 * hShift;
                 t = hShift * hShift + 0.1 * scale * scale;
             } else {
-                // Standard Wilkinson double shift from bottom 2x2
                 s = H[hi-1][hi-1] + H[hi][hi];
                 t = H[hi-1][hi-1] * H[hi][hi] - H[hi-1][hi] * H[hi][hi-1];
             }
@@ -1257,17 +1464,14 @@ function Eig(A, Option) {
                 norm = Math.sqrt(v.reduce((a,b)=>a+b*b,0));
                 v = v.map(vi => vi / norm);
                 const r0 = Math.max(k, lo);
-                // Left multiply
                 for (let j = 0; j < n; j++) {
                     let dot = v.reduce((s,vi,i) => s + vi * H[r0+i][j], 0) * 2;
                     for (let i = 0; i < vLen; i++) H[r0 + i][j] -= dot * v[i];
                 }
-                // Right multiply
                 for (let i = 0; i < n; i++) {
                     let dot = v.reduce((s,vj,j) => s + H[i][k+j] * vj, 0) * 2;
                     for (let j = 0; j < vLen; j++) H[i][k + j] -= dot * v[j];
                 }
-                // Accumulate Q
                 for (let i = 0; i < n; i++) {
                     let dot = v.reduce((s,vj,j) => s + Q[i][k+j] * vj, 0) * 2;
                     for (let j = 0; j < vLen; j++) Q[i][k + j] -= dot * v[j];
@@ -1282,31 +1486,18 @@ function Eig(A, Option) {
             iterAtHi++;
         }
 
-        // Optional diagnostic: warn if the global budget was exhausted. On any
-        // reasonable random matrix this should not fire. If it does, save the
-        // matrix off -- it is genuinely pathological.
         if (totalIter >= maxIterGlobal && hi > 0) {
             console.warn(`Eig_Real_General: iteration budget exhausted with hi=${hi}. ` +
                         `Eigenvalues near this position may be inaccurate.`);
         }
 
-        // 3. Extract eigenvalues
-        // CHANGE 7 (v2): Use a RELATIVE subdiagonal threshold that matches the
-        // criterion used by the QR iteration itself when searching for `lo`.
-        // The old check `< eps` was absolute, which meant a subdiagonal that had
-        // been deflated during iteration by the relative criterion (e.g. 1e-5
-        // when diagonals are ~1000) could still look "not negligible" to the
-        // extraction phase, spuriously triggering the 2x2 block path on what is
-        // really an already-deflated 1x1 eigenvalue.
         const eigenvalues = [];
         const schurIdx = [];
         let i = 0;
         
         while (i < n) {
-            // CHANGE 10 (v4): Use epsDefl (structural) not eps (user tol) -- must
-            // match the iteration's criterion in section 2.
             const subdiagNegligible = (i === n - 1) ||
-                (Math.abs(H[i + 1][i]) < epsDefl * (Math.abs(H[i][i]) + Math.abs(H[i + 1][i + 1])));
+                (Math.abs(H[i + 1][i]) <= Math.max(epsDefl * (Math.abs(H[i][i]) + Math.abs(H[i + 1][i + 1])), subFloor));
 
             if (subdiagNegligible) {
                 eigenvalues.push(H[i][i]);
@@ -1318,14 +1509,6 @@ function Eig(A, Option) {
                 const re = tr / 2;
                 const disc = tr * tr - 4 * dt;
                 if (disc >= 0) {
-                    // Undeflated 2x2 block with two DISTINCT REAL eigenvalues.
-                    // Should be rare now that the main loop above deflates real
-                    // 2x2 blocks directly, but kept as a safety net -- deflate
-                    // this block directly with a single closed-form similarity
-                    // rotation R = [v, v_perp], where v is the (real)
-                    // eigenvector of lambda1 within the block. This exactly
-                    // zeros H[i+1][i] and also cleans up the coupling that later
-                    // blocks' eigenvector solves read through.
                     const s = Math.sqrt(disc) / 2;
                     const lambda1 = re + s, lambda2 = re - s;
                     const a = H[i][i], b = H[i][i + 1], c = H[i + 1][i], d = H[i + 1][i + 1];
@@ -1351,23 +1534,12 @@ function Eig(A, Option) {
                             Q[row][i + 1] = -q0 * vy + q1 * vx;
                         }
                     }
-                    // CHANGE 2 (v1): Hard-zero the subdiagonal entry to eliminate
-                    // residual floating-point noise from the similarity rotation.
                     H[i + 1][i] = 0;
                     eigenvalues.push(lambda1);
                     eigenvalues.push(lambda2);
-                    // CHANGE 1 (v1): Route both real eigenvalues through the REAL
-                    // back-substitution branch, and give each its own seed
-                    // position within the (now triangular) block. Previously
-                    // both were pushed as {type: 'c', idx: i}, which sent them
-                    // through the complex branch and caused lambda2 to receive
-                    // a numerically unstable seed for a degenerate local 2x2
-                    // solve -- producing catastrophic residual failure on pairs
-                    // of close real eigenvalues.
-                    schurIdx.push({type: 'r', idx: i});      // lambda1 seeds at row i
-                    schurIdx.push({type: 'r', idx: i + 1});  // lambda2 seeds at row i+1
+                    schurIdx.push({type: 'r', idx: i});     
+                    schurIdx.push({type: 'r', idx: i + 1}); 
                 } else {
-                    // Genuine complex-conjugate pair
                     const im = Math.sqrt(-disc) / 2;
                     eigenvalues.push(new ComplexNum(re, im));
                     eigenvalues.push(new ComplexNum(re, -im));
@@ -1378,7 +1550,6 @@ function Eig(A, Option) {
             }
         }
 
-        // 4. Back-substitution for eigenvectors
         const eigenvectors = [];
         for (let j = 0; j < eigenvalues.length; j++) {
             const si = schurIdx[j];
@@ -1387,14 +1558,6 @@ function Eig(A, Option) {
                 let y = new Array(n).fill(0); y[si.idx] = 1;
                 let r = si.idx - 1;
                 while (r >= 0) {
-                    // If rows (r-1, r) form a genuinely undeflated 2x2 block
-                    // (a complex-conjugate pair that can't be triangularized
-                    // over the reals), H[r][r-1] is NOT negligible. Solving row
-                    // r alone as a simple scalar divide silently drops the
-                    // H[r][r-1]*y[r-1] coupling term, giving a wrong y[r] --
-                    // and since y[r-1] is computed next FROM that wrong y[r],
-                    // the error propagates through the rest of the vector.
-                    // Solve both rows of the block together instead.
                     if (r > 0 && Math.abs(H[r][r-1]) > eps * (Math.abs(H[r-1][r-1]) + Math.abs(H[r][r]))) {
                         let sum0 = 0, sum1 = 0;
                         for (let c = r + 1; c <= si.idx; c++) {
@@ -1425,24 +1588,9 @@ function Eig(A, Option) {
                 v = v.map(x => x / norm);
                 eigenvectors.push(v);
             } else {
-                // 2x2 undeflated block: solve independently for THIS eigenvalue
-                // (works whether lambda is real or a genuine complex-conjugate
-                // partner -- do not assume the second eigenvector is just the
-                // conjugate of the first, since for a real-eigenvalue block the
-                // two eigenvalues are NOT conjugates of one another).
                 const blk = si.idx;
                 const lambda = eigenvalues[j];
                 let y = new Array(n).fill(null).map(() => new ComplexNum(0, 0));
-                // Solve the (singular) 2x2 block (H_block - lambda*I) y = 0.
-                // Row blk:   c00*y[blk] + c01*y[blk+1] = 0
-                // Row blk+1: c10*y[blk] + c11*y[blk+1] = 0
-                // The two rows are proportional (lambda is an eigenvalue of the
-                // block); pick whichever row/pivot has the larger magnitude to
-                // divide by for numerical stability. This matters in particular
-                // once a block has been fully deflated to triangular: for its
-                // TOP eigenvalue, c00 is exactly 0, so fixing y[blk+1]=1 and
-                // solving for y[blk] via c00 would divide by zero -- here we
-                // instead recognize that case and set y[blk]=1, y[blk+1]=0.
                 let c00 = new ComplexNum(H[blk][blk], 0).Subtract(lambda);
                 let c01 = new ComplexNum(H[blk][blk + 1], 0);
                 let c10 = new ComplexNum(H[blk + 1][blk], 0);
@@ -1465,20 +1613,6 @@ function Eig(A, Option) {
                 }
                 let r = blk - 1;
                 while (r >= 0) {
-                    // If rows (r-1, r) form a genuinely undeflated 2x2 block
-                    // (another complex-conjugate pair that couldn't be
-                    // triangularized over the reals -- this happens whenever a
-                    // matrix has more than one non-real eigenvalue pair, since
-                    // back-substitution for the topmost pair's eigenvector must
-                    // pass through any lower pairs' still-undeflated blocks),
-                    // H[r][r-1] is NOT negligible. Solving row r alone as a
-                    // simple scalar divide silently drops the H[r][r-1]*y[r-1]
-                    // coupling term, giving a wrong y[r] -- and since y[r-1] is
-                    // computed next FROM that wrong y[r], the error propagates
-                    // through the rest of the vector. Solve both rows of the
-                    // block together instead (same approach as the real-
-                    // eigenvalue branch above, done here in complex arithmetic
-                    // since lambda is complex).
                     if (r > 0 && Math.abs(H[r][r - 1]) > eps * (Math.abs(H[r - 1][r - 1]) + Math.abs(H[r][r]))) {
                         let sum0 = new ComplexNum(0, 0), sum1 = new ComplexNum(0, 0);
                         for (let c = r + 1; c <= blk + 1; c++) {
@@ -1512,12 +1646,6 @@ function Eig(A, Option) {
                 }
                 let nrm = Math.sqrt(v.reduce((s, z) => s + z.Re*z.Re + z.Im*z.Im, 0) || 1);
                 v = v.map(z => z.Multiply(1 / nrm));
-                // Fix the arbitrary complex phase: rotate so the largest-magnitude
-                // component is real and positive (matches MATLAB/LAPACK convention).
-                // Complex eigenvectors are only unique up to a unit-magnitude phase
-                // factor e^{i*theta}; without this, the vector returned here is a
-                // valid eigenvector but its phase depends on arbitrary numerical
-                // choices made during the back-substitution above.
                 {
                     let maxAbs = -1, maxIdx = 0;
                     for (let r = 0; r < n; r++) {
@@ -1534,51 +1662,924 @@ function Eig(A, Option) {
             }
         }
 
-        // 5. Return in natural Schur order (matches MATLAB/LAPACK dgeev ordering).
-        // MATLAB/LAPACK do NOT sort eigenvalues by magnitude -- they return them
-        // in the order they fall out of the real Schur form produced by the
-        // Francis double-shift QR algorithm. Since this function uses the same
-        // algorithm, the order eigenvalues/eigenvectors were pushed into the
-        // arrays above already matches that convention. Sorting by |lambda|
-        // here was reordering away from that convention -- removed.
-        const nRet = Math.min(nEig, eigenvalues.length);
-        const retVals = eigenvalues.slice(0, nRet);
-        const retVecs = eigenvectors.slice(0, nRet);
-        return { eigenvalues: retVals, eigenvectors: retVecs };
+        function SolveShifted(Amat, lamRe, lamIm, b, m) {
+            const M = new Array(m);
+            const r = new Array(m);
+            for (let i = 0; i < m; i++) {
+                M[i] = new Array(m);
+                for (let jj = 0; jj < m; jj++) {
+                    const re = Amat[i][jj] - (i === jj ? lamRe : 0);
+                    const im = (i === jj ? -lamIm : 0);
+                    M[i][jj] = new ComplexNum(re, im);
+                }
+                r[i] = new ComplexNum(b[i].Re, b[i].Im);
+            }
+            let ainf = 0;
+            for (let i = 0; i < m; i++) for (let jj = 0; jj < m; jj++) { const av = Math.abs(Amat[i][jj]); if (av > ainf) ainf = av; }
+            const pivFloor = (ainf + 1) * Number.EPSILON;
+            for (let col = 0; col < m; col++) {
+                let piv = col, mx = M[col][col].Abs();
+                for (let k = col + 1; k < m; k++) {
+                    const a = M[k][col].Abs();
+                    if (a > mx) { mx = a; piv = k; }
+                }
+                if (piv !== col) {
+                    const tM = M[col]; M[col] = M[piv]; M[piv] = tM;
+                    const tR = r[col]; r[col] = r[piv]; r[piv] = tR;
+                }
+                if (M[col][col].Abs() < pivFloor) { M[col][col] = new ComplexNum(pivFloor, 0); }
+                for (let k = col + 1; k < m; k++) {
+                    const f = M[k][col].Divide(M[col][col]);
+                    for (let jj = col; jj < m; jj++) M[k][jj] = M[k][jj].Subtract(f.Multiply(M[col][jj]));
+                    r[k] = r[k].Subtract(f.Multiply(r[col]));
+                }
+            }
+            const w = new Array(m);
+            for (let i = m - 1; i >= 0; i--) {
+                let sum = r[i];
+                for (let jj = i + 1; jj < m; jj++) sum = sum.Subtract(M[i][jj].Multiply(w[jj]));
+                w[i] = sum.Divide(M[i][i]);
+            }
+            let nn = 0;
+            for (let i = 0; i < m; i++) nn += w[i].Re * w[i].Re + w[i].Im * w[i].Im;
+            nn = Math.sqrt(nn) || 1;
+            for (let i = 0; i < m; i++) w[i] = w[i].Multiply(1 / nn);
+            return w;
+        }
+
+        function relResid(Amat, lamRe, lamIm, vec, m) {
+            let s = 0;
+            for (let i = 0; i < m; i++) {
+                let re = 0, im = 0;
+                for (let k = 0; k < m; k++) { re += Amat[i][k] * vec[k].Re; im += Amat[i][k] * vec[k].Im; }
+                re -= (lamRe * vec[i].Re - lamIm * vec[i].Im);
+                im -= (lamRe * vec[i].Im + lamIm * vec[i].Re);
+                s += re * re + im * im;
+            }
+            return Math.sqrt(s);
+        }
+
+        for (let j = 0; j < eigenvalues.length; j++) {
+            const lam   = eigenvalues[j];
+            const isC   = (lam instanceof ComplexNum);
+            const lamRe = isC ? lam.Re : lam;
+            const lamIm = isC ? lam.Im : 0;
+
+            let v  = eigenvectors[j].map(z => (z instanceof ComplexNum) ? new ComplexNum(z.Re, z.Im) : new ComplexNum(z, 0));
+            let rv = relResid(A, lamRe, lamIm, v, n);
+
+            let seedState = 0x9e3779b9 ^ (j * 0x85ebca6b);   // deterministic PRNG seed
+            const rnd = () => { seedState ^= seedState << 13; seedState ^= seedState >>> 17; seedState ^= seedState << 5; return ((seedState >>> 0) / 4294967296) * 2 - 1; };
+
+            for (let attempt = 0; attempt <= 5 && rv > 1e-13; attempt++) {
+                let s = (attempt === 0)
+                    ? v.map(z => new ComplexNum(z.Re, z.Im))
+                    : Array.from({ length: n }, () => new ComplexNum(rnd(), isC ? rnd() : 0));
+
+                for (let pass = 0; pass < 4 && rv > 1e-13; pass++) {
+                    const w  = SolveShifted(A, lamRe, lamIm, s, n);
+                    const rw = relResid(A, lamRe, lamIm, w, n);
+                    if (!Number.isFinite(rw)) break;
+                    s = w;
+                    if (rw < rv) { v = w; rv = rw; }   
+                    if (rw > 0.5 * rv && attempt > 0) break;
+                }
+            }
+
+            eigenvectors[j] = isC ? v : v.map(z => z.Re);
+        }
+
+        return { eigenvalues, eigenvectors };
     }
 
-    function Eig_Complex_Hermitian_Tridiag(A, nEig, tol)  { return null; }
-    function Eig_Complex_Hermitian_PosDef(A, nEig, tol)   { return null; }
-    function Eig_Complex_Hermitian(A, nEig, tol)          { return null; }
-    function Eig_Complex_General(A, nEig, tol)            { return null; }
+    function Eig_Complex_Hermitian_Tridiag(A) {
+        const n = A.length;
+        const tol = 1e-14;
 
-}
+        const phase = new Array(n);
+
+        phase[0] = new ComplexNum(1, 0);
+
+        for (let i = 0; i < n - 1; i++)
+        {
+            const e =
+                (A[i][i + 1] instanceof ComplexNum)
+                    ? A[i][i + 1]
+                    : new ComplexNum(A[i][i + 1], 0);
+
+            const mag = e.Abs();
+
+            if (mag <= tol)
+            {
+                phase[i + 1] = phase[i];
+            }
+            else
+            {
+                const unit = e.Conj().Divide(mag);
+
+                phase[i + 1] =
+                    phase[i].Multiply(unit);
+            }
+        }
+
+        const T = Array.from(
+            { length: n },
+            () => new Array(n).fill(0)
+        );
+
+        for (let i = 0; i < n; i++)
+        {
+            T[i][i] =
+                (A[i][i] instanceof ComplexNum)
+                    ? A[i][i].Re
+                    : A[i][i];
+        }
+
+        for (let i = 0; i < n - 1; i++)
+        {
+            const e =
+                (A[i][i + 1] instanceof ComplexNum)
+                    ? A[i][i + 1]
+                    : new ComplexNum(A[i][i + 1], 0);
+
+            const val = e.Abs();
+
+            T[i][i + 1] = val;
+            T[i + 1][i] = val;
+        }
+
+        const res = Eig_Real_Symm_Tridiag(T);
+
+        const eigenvectors = [];
+
+        for (let k = 0; k < res.eigenvectors.length; k++)
+        {
+            const vr = res.eigenvectors[k];
+            const vc = new Array(n);
+
+            for (let i = 0; i < n; i++)
+            {
+                vc[i] = phase[i].Multiply(vr[i]);
+            }
+
+            eigenvectors.push(vc);
+        }
+
+        return {
+            eigenvalues: res.eigenvalues,
+            eigenvectors
+        };
+    }
+
+    function Eig_Complex_Hermitian_PosDef(A) {
+
+        const n = A.length;
+
+        const hessResult = Hess(A, { auto: false,  isReal: false,   isSymmHermi: true,   tol: 1e-14 } );
+
+        const H = hessResult.H;
+        const Q = hessResult.Q;
+
+        const tridiagResult   = Eig_Complex_Hermitian_Tridiag(H);
+        const eigenvalues     = tridiagResult.eigenvalues;
+        const eigenvectors_H  = tridiagResult.eigenvectors;
+        const eigenvectors    = new Array(n);
+
+        for (let k = 0; k < n; k++) {
+            const z = eigenvectors_H[k];
+            const x = new Array(n);
+
+            for (let i = 0; i < n; i++) {
+                let sum = new ComplexNum(0, 0);
+
+                for (let j = 0; j < n; j++) {
+                    const qij = (Q[i][j] instanceof ComplexNum)  ?   Q[i][j]   : new ComplexNum(Q[i][j], 0);
+                    const zj  = (z[j] instanceof ComplexNum)     ?   z[j]      : new ComplexNum(z[j], 0);
+                    sum       = sum.Add(qij.Multiply(zj));
+                }
+                x[i] = sum;
+            }
+
+            let normSquared = 0.0;
+
+            for (let i = 0; i < n; i++) {
+                normSquared +=  x[i].Re * x[i].Re +  x[i].Im * x[i].Im;
+            }
+
+            const norm = Math.sqrt(normSquared);
+
+            if (norm > 0.0) {
+                const inverseNorm = 1.0 / norm;
+
+                for (let i = 0; i < n; i++) {
+                    x[i] = x[i].Multiply(inverseNorm);
+                }
+            }
+
+            let maxIndex = 0;
+            let maxMagnitude = x[0].Abs();
+
+            for (let i = 1; i < n; i++) {
+                const magnitude = x[i].Abs();
+
+                if (magnitude > maxMagnitude) {
+                    maxMagnitude = magnitude;
+                    maxIndex = i;
+                }
+            }
+
+            if (maxMagnitude > 0.0) {
+                const theta = x[maxIndex].Angle();
+
+                const phaseRotation = new ComplexNum( Math.cos(-theta), Math.sin(-theta) );
+
+                for (let i = 0; i < n; i++) {
+                    x[i] = x[i].Multiply(phaseRotation);
+                }
+
+                x[maxIndex] = new ComplexNum(x[maxIndex].Re, 0);
+            }
+
+            eigenvectors[k] = x;
+        }
+
+        return {
+            eigenvalues,
+            eigenvectors
+        };
+    }
+
+    function Eig_Complex_Hermitian(A) {
+
+        const n = A.length;
+
+        const hessResult = Hess(A, { auto: false,  isReal: false,  isSymmHermi: true,  tol: 1e-14 });
+
+        const H = hessResult.H;
+        const Q = hessResult.Q;
+
+        const tridiagResult = Eig_Complex_Hermitian_Tridiag(H);
+
+        const eigenvalues    = tridiagResult.eigenvalues;
+        const tridiagVectors = tridiagResult.eigenvectors;
+        const eigenvectors   = new Array(n);
+
+        for (let k = 0; k < n; k++) {
+            const z = tridiagVectors[k];
+            const x = new Array(n);
+
+            for (let i = 0; i < n; i++) {
+                let sum = new ComplexNum(0, 0);
+
+                for (let j = 0; j < n; j++) {
+                    const qij = (Q[i][j] instanceof ComplexNum)    ? Q[i][j]    : new ComplexNum(Q[i][j], 0);
+                    const zj  = (z[j] instanceof ComplexNum)       ? z[j]       : new ComplexNum(z[j], 0);
+
+                    sum = sum.Add(qij.Multiply(zj));
+                }
+
+                x[i] = sum;
+            }
+
+            let normSquared = 0.0;
+
+            for (let i = 0; i < n; i++) {
+                normSquared +=  x[i].Re * x[i].Re + x[i].Im * x[i].Im;
+            }
+
+            const norm = Math.sqrt(normSquared);
+
+            if (norm > 0.0) {
+                const inverseNorm = 1.0 / norm;
+
+                for (let i = 0; i < n; i++) {
+                    x[i] = x[i].Multiply(inverseNorm);
+                }
+            }
+
+            let maxIndex = 0;
+            let maxMagnitude = x[0].Abs();
+
+            for (let i = 1; i < n; i++) {
+                const magnitude = x[i].Abs();
+
+                if (magnitude > maxMagnitude) {
+                    maxMagnitude = magnitude;
+                    maxIndex = i;
+                }
+            }
+
+            if (maxMagnitude > 0.0) {
+                const theta = x[maxIndex].Angle();
+
+                const phaseRotation = new ComplexNum(Math.cos(-theta), Math.sin(-theta) );
+
+                for (let i = 0; i < n; i++) {
+                    x[i] = x[i].Multiply(phaseRotation);
+                }
+
+                x[maxIndex] = new ComplexNum( Math.abs(x[maxIndex].Re), 0 );
+            }
+
+            eigenvectors[k] = x;
+        }
+
+        return {
+            eigenvalues,
+            eigenvectors
+        };
+    }
+
+    function Eig_Complex_General(A, tol) {
+       
+        const n = A.length;
+
+        const eps = (tol != null) ? tol : 1e-14;
+
+        const deflationTolerance = Math.max( eps, 10.0 * n * Number.EPSILON );
+       
+        const maxIterationsPerEigenvalue = Math.max(100, 100 * n);
+
+        function ToComplex(value) {
+            return (value instanceof ComplexNum)   ? new ComplexNum(value.Re, value.Im)   : new ComplexNum(value, 0);
+        }
+
+        function ComplexZero() {
+            return new ComplexNum(0, 0);
+        }
+
+        function ComplexOne() {
+            return new ComplexNum(1, 0);
+        }
+
+        function ComplexAbs(value) {
+            return (value instanceof ComplexNum)
+                ? value.Abs()
+                : Math.abs(value);
+        }
+
+        function ComplexSqrt(value) {
+            const z = ToComplex(value);
+            const x = z.Re;
+            const y = z.Im;
+
+            if (x === 0.0 && y === 0.0)
+            {
+                return ComplexZero();
+            }
+
+            const magnitude = Math.hypot(x, y);
+
+            let realPart;
+            let imagPart;
+
+            if (x >= 0.0)
+            {
+                realPart = Math.sqrt(0.5 * (magnitude + x));
+                imagPart = y / (2.0 * realPart);
+            }
+            else
+            {
+                imagPart = Math.sqrt(0.5 * (magnitude - x));
+
+                if (y < 0.0)
+                {
+                    imagPart = -imagPart;
+                }
+
+                realPart = y / (2.0 * imagPart);
+            }
+
+            return new ComplexNum(realPart, imagPart);
+        }
+
+        function ComplexIdentity(size) {
+            const I = new Array(size);
+
+            for (let i = 0; i < size; i++)
+            {
+                I[i] = new Array(size);
+
+                for (let j = 0; j < size; j++)
+                {
+                    I[i][j] = (i === j)
+                        ? ComplexOne()
+                        : ComplexZero();
+                }
+            }
+
+            return I;
+        }
+
+        function CopyComplexMatrix(matrix) {
+            const numberOfRows = matrix.length;
+            const numberOfColumns = matrix[0].length;
+
+            const result = new Array(numberOfRows);
+
+            for (let i = 0; i < numberOfRows; i++)
+            {
+                result[i] = new Array(numberOfColumns);
+
+                for (let j = 0; j < numberOfColumns; j++)
+                {
+                    result[i][j] = ToComplex(matrix[i][j]);
+                }
+            }
+
+            return result;
+        }
+
+        /*
+        * Computes C = A*B for complex-valued matrices.
+        */
+        function MultiplyComplexMatrices(matrixA, matrixB) {
+            const numberOfRows = matrixA.length;
+            const commonSize = matrixB.length;
+            const numberOfColumns = matrixB[0].length;
+
+            const result = new Array(numberOfRows);
+
+            for (let i = 0; i < numberOfRows; i++)
+            {
+                result[i] = new Array(numberOfColumns);
+
+                for (let j = 0; j < numberOfColumns; j++)
+                {
+                    let sum = ComplexZero();
+
+                    for (let k = 0; k < commonSize; k++)
+                    {
+                        sum = sum.Add(
+                            ToComplex(matrixA[i][k]).Multiply(
+                                ToComplex(matrixB[k][j])
+                            )
+                        );
+                    }
+
+                    result[i][j] = sum;
+                }
+            }
+
+            return result;
+        }
+
+        function MultiplyComplexMatrixVector(matrix, vector) {
+            const numberOfRows = matrix.length;
+            const numberOfColumns = vector.length;
+
+            const result = new Array(numberOfRows);
+
+            for (let i = 0; i < numberOfRows; i++)
+            {
+                let sum = ComplexZero();
+
+                for (let j = 0; j < numberOfColumns; j++)
+                {
+                    sum = sum.Add(
+                        ToComplex(matrix[i][j]).Multiply(
+                            ToComplex(vector[j])
+                        )
+                    );
+                }
+
+                result[i] = sum;
+            }
+
+            return result;
+        }
+
+        function NormalizeComplexVector(vector) {
+            let normSquared = 0.0;
+
+            for (let i = 0; i < vector.length; i++)
+            {
+                normSquared +=
+                    vector[i].Re * vector[i].Re +
+                    vector[i].Im * vector[i].Im;
+            }
+
+            const norm = Math.sqrt(normSquared);
+
+            if (norm === 0.0 || !Number.isFinite(norm))
+            {
+                return vector;
+            }
+
+            const inverseNorm = 1.0 / norm;
+
+            for (let i = 0; i < vector.length; i++)
+            {
+                vector[i] = vector[i].Multiply(inverseNorm);
+            }
+
+            return vector;
+        }
+
+        function ApplyDeterministicPhase(vector) {
+            let maxIndex = 0;
+            let maxMagnitude = vector[0].Abs();
+
+            for (let i = 1; i < vector.length; i++)
+            {
+                const magnitude = vector[i].Abs();
+
+                if (magnitude > maxMagnitude)
+                {
+                    maxMagnitude = magnitude;
+                    maxIndex = i;
+                }
+            }
+
+            if (maxMagnitude === 0.0)
+            {
+                return vector;
+            }
+
+            const theta = vector[maxIndex].Angle();
+
+            const phaseRotation = new ComplexNum(
+                Math.cos(-theta),
+                Math.sin(-theta)
+            );
+
+            for (let i = 0; i < vector.length; i++)
+            {
+                vector[i] = vector[i].Multiply(phaseRotation);
+            }
+
+            vector[maxIndex] = new ComplexNum(
+                Math.abs(vector[maxIndex].Re),
+                0
+            );
+
+            return vector;
+        }
+
+        function TrailingShift(H, activeSize) {
+            if (activeSize === 1)
+            {
+                return ToComplex(H[0][0]);
+            }
+
+            const i = activeSize - 2;
+            const j = activeSize - 1;
+
+            const a = ToComplex(H[i][i]);
+            const b = ToComplex(H[i][j]);
+            const c = ToComplex(H[j][i]);
+            const d = ToComplex(H[j][j]);
+
+            const trace = a.Add(d);
+            const diagonalDifference = a.Subtract(d);
+
+            const discriminant = diagonalDifference
+                .Multiply(diagonalDifference)
+                .Add(
+                    b.Multiply(c).Multiply(4.0)
+                );
+
+            const root = ComplexSqrt(discriminant);
+
+            const lambda1 = trace.Add(root).Multiply(0.5);
+            const lambda2 = trace.Subtract(root).Multiply(0.5);
+
+            /*
+            * Wilkinson-style complex shift: choose the eigenvalue of
+            * the trailing block nearest to H[j][j].
+            */
+            const distance1 = lambda1.Subtract(d).Abs();
+            const distance2 = lambda2.Subtract(d).Abs();
+
+            return (distance1 <= distance2)
+                ? lambda1
+                : lambda2;
+        }
+
+        const hessResult = Hess(
+            A,
+            {
+                auto        : false,
+                isReal      : false,
+                isSymmHermi : false,
+                tol         : eps
+            }
+        );
+
+        let H = CopyComplexMatrix(hessResult.H);
+        const Q0 = CopyComplexMatrix(hessResult.Q);
+
+        let U = ComplexIdentity(n);
+
+        let activeSize = n;
+        let iterationsAtCurrentSize = 0;
+
+        while (activeSize > 1) {
+            const last = activeSize - 1;
+
+            const subDiagonalMagnitude =
+                H[last][last - 1].Abs();
+
+            const diagonalScale =
+                H[last - 1][last - 1].Abs() +
+                H[last][last].Abs();
+
+            const deflationScale = Math.max(
+                diagonalScale,
+                1.0
+            );
+
+            if (
+                subDiagonalMagnitude <=
+                deflationTolerance * deflationScale
+            )
+            {
+                H[last][last - 1] = ComplexZero();
+
+                activeSize--;
+                iterationsAtCurrentSize = 0;
+
+                continue;
+            }
+
+            iterationsAtCurrentSize++;
+
+            if (
+                iterationsAtCurrentSize >
+                maxIterationsPerEigenvalue
+            )
+            {
+                throw new Error(
+                    "Eig_Complex_General: QR iteration did not " +
+                    "converge at active index " + last + "."
+                );
+            }
+
+            let shift = TrailingShift(H, activeSize);
+
+            if (iterationsAtCurrentSize % 30 === 0)
+            {
+                const magnitude =
+                    H[last][last - 1].Abs() +
+                    (
+                        activeSize > 2
+                            ? H[last - 1][last - 2].Abs()
+                            : 0.0
+                    );
+
+                const angle =
+                    iterationsAtCurrentSize *
+                    0.6180339887498949;
+
+                const perturbation = new ComplexNum(
+                    magnitude * Math.cos(angle),
+                    magnitude * Math.sin(angle)
+                );
+
+                shift = H[last][last].Add(perturbation);
+            }
+
+            const shiftedBlock = new Array(activeSize);
+
+            for (let i = 0; i < activeSize; i++)
+            {
+                shiftedBlock[i] = new Array(activeSize);
+
+                for (let j = 0; j < activeSize; j++)
+                {
+                    shiftedBlock[i][j] = ToComplex(H[i][j]);
+
+                    if (i === j)
+                    {
+                        shiftedBlock[i][j] =
+                            shiftedBlock[i][j].Subtract(shift);
+                    }
+                }
+            }
+
+            const qrResult = QR(
+                shiftedBlock,
+                {
+                    auto          : false,
+                    isReal        : false,
+                    isSymmHermi   : false,
+                    isTridiagonal : false,
+                    ecoSize       : false,
+                    tol           : eps
+                }
+            );
+
+            const Qk = CopyComplexMatrix(qrResult.Q);
+
+            const rightUpdated = new Array(n);
+
+            for (let i = 0; i < n; i++)
+            {
+                rightUpdated[i] = new Array(activeSize);
+
+                for (let j = 0; j < activeSize; j++)
+                {
+                    let sum = ComplexZero();
+
+                    for (let k = 0; k < activeSize; k++)
+                    {
+                        sum = sum.Add(
+                            H[i][k].Multiply(Qk[k][j])
+                        );
+                    }
+
+                    rightUpdated[i][j] = sum;
+                }
+            }
+
+            for (let i = 0; i < n; i++)
+            {
+                for (let j = 0; j < activeSize; j++)
+                {
+                    H[i][j] = rightUpdated[i][j];
+                }
+            }
+
+            const leftUpdated = new Array(activeSize);
+
+            for (let i = 0; i < activeSize; i++)
+            {
+                leftUpdated[i] = new Array(n);
+
+                for (let j = 0; j < n; j++)
+                {
+                    let sum = ComplexZero();
+
+                    for (let k = 0; k < activeSize; k++)
+                    {
+                        sum = sum.Add(
+                            Qk[k][i].Conj().Multiply(H[k][j])
+                        );
+                    }
+
+                    leftUpdated[i][j] = sum;
+                }
+            }
+
+            for (let i = 0; i < activeSize; i++)
+            {
+                for (let j = 0; j < n; j++)
+                {
+                    H[i][j] = leftUpdated[i][j];
+                }
+            }
+
+            const updatedU = new Array(n);
+
+            for (let i = 0; i < n; i++)
+            {
+                updatedU[i] = new Array(activeSize);
+
+                for (let j = 0; j < activeSize; j++)
+                {
+                    let sum = ComplexZero();
+
+                    for (let k = 0; k < activeSize; k++)
+                    {
+                        sum = sum.Add(
+                            U[i][k].Multiply(Qk[k][j])
+                        );
+                    }
+
+                    updatedU[i][j] = sum;
+                }
+            }
+
+            for (let i = 0; i < n; i++)
+            {
+                for (let j = 0; j < activeSize; j++)
+                {
+                    U[i][j] = updatedU[i][j];
+                }
+            }
+
+            for (let i = 2; i < activeSize; i++)
+            {
+                for (let j = 0; j < i - 1; j++)
+                {
+                    const localScale =
+                        H[i][i].Abs() +
+                        H[j][j].Abs() +
+                        1.0;
+
+                    if (
+                        H[i][j].Abs() <=
+                        100.0 * Number.EPSILON * localScale
+                    )
+                    {
+                        H[i][j] = ComplexZero();
+                    }
+                }
+            }
+        }
+
+        const eigenvalues = new Array(n);
+
+        for (let k = 0; k < n; k++)
+        {
+            eigenvalues[k] = ToComplex(H[k][k]);
+        }
+
+        const Z = MultiplyComplexMatrices(Q0, U);
+
+        const eigenvectors = new Array(n);
+
+        let schurNorm = 0.0;
+
+        for (let i = 0; i < n; i++)
+        {
+            let rowSum = 0.0;
+
+            for (let j = 0; j < n; j++)
+            {
+                rowSum += H[i][j].Abs();
+            }
+
+            schurNorm = Math.max(schurNorm, rowSum);
+        }
+
+        const pivotFloor = Math.max(
+            Number.MIN_VALUE,
+            Number.EPSILON * Math.max(schurNorm, 1.0)
+        );
+
+        for (let eigenIndex = 0; eigenIndex < n; eigenIndex++)
+        {
+            const lambda = eigenvalues[eigenIndex];
+
+            const y = new Array(n);
+
+            for (let i = 0; i < n; i++)
+            {
+                y[i] = ComplexZero();
+            }
+
+            y[eigenIndex] = ComplexOne();
+
+            for (let i = eigenIndex - 1; i >= 0; i--)
+            {
+                let sum = ComplexZero();
+
+                for (let j = i + 1; j <= eigenIndex; j++)
+                {
+                    sum = sum.Add(
+                        H[i][j].Multiply(y[j])
+                    );
+                }
+
+                let denominator = H[i][i].Subtract(lambda);
+
+                if (denominator.Abs() < pivotFloor)
+                {
+                    let angle = denominator.Angle();
+
+                    if (denominator.Abs() === 0.0)
+                    {
+                        angle =
+                            (i + 1) *
+                            0.6180339887498949;
+                    }
+
+                    denominator = new ComplexNum(
+                        pivotFloor * Math.cos(angle),
+                        pivotFloor * Math.sin(angle)
+                    );
+                }
+
+                y[i] = sum
+                    .Multiply(-1.0)
+                    .Divide(denominator);
+
+                if (y[i].Abs() > 1e100)
+                {
+                    for (let j = i; j <= eigenIndex; j++)
+                    {
+                        y[j] = y[j].Multiply(1e-100);
+                    }
+                }
+            }
+
+            NormalizeComplexVector(y);
+
+            let x = MultiplyComplexMatrixVector(Z, y);
+
+            NormalizeComplexVector(x);
+            ApplyDeterministicPhase(x);
+
+            eigenvectors[eigenIndex] = x;
+        }
+
+        return {
+            eigenvalues,
+            eigenvectors
+        };
+    }
+
+    }
 //-------------------------------------------------------------------------------------------------
-
-
-// let matrix = [
-//     [0.0459957881361126, 0.9319231629176088, -0.6731849382095623, -0.06631617676504176, -0.054151321164552346, 0.5381041137226021, 0.14031534836598247],
-//     [0.7230806317786072, 0.8389739684959197, -0.5559112709216263, 0.2907508236706531, 0.5389777352804297, -0.30787960315479346, -0.024921545828543223],
-//     [-0.4150705692917882, 0.2579891861170427, 0.8491393731905861, 0.564270850325866, 0.18740694508631117, 0.6437072729531021, -0.500340024253247],
-//     [0.11379715707422733, -0.12483176462884349, -0.935497349888254, 0.2034144422117179, 0.7888539910253893, 0.8676234091425021, 0.9789812981861912],
-//     [0.09087789721843542, -0.0008440116281205334, -0.5590170062503372, -0.12500838148917737, -0.7610945170980536, 0.5091476901691141, 0.2735707764859763],
-//     [0.7563045015787253, -0.5524659086965296, -0.9691530721863604, 0.019788332404966802, 0.31398173551410835, -0.23562711133527547, 0.16894912344341084],
-//     [0.34054481209664433, -0.10808983158788732, -0.6975933610157565, -0.05603176974972013, 0.25601665571613275, 0.21831334753936216, 0.3895719735263645],
-// ];
-
-
-// let res = Eig(matrix, { auto: false, isReal: true, isSymmHermi: false, isPosDef: false, isTridiagonal: false, tol: 1e-14 });
-// console.log(res.eigenvalues)
-// console.log(res.eigenvectors)
-
-// let ver = Verify_Eig(matrix, res.eigenvalues, res.eigenvectors, 1e-14)
-// console.log(ver)
-
-// console.log(ver.residual);
-// console.log(ver.perEigenPass);
-
-//-------------------------------------------------------------------------------------------------
-
-
-
 

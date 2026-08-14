@@ -198,9 +198,9 @@ async function Load_Files(ev) {
             else if (( fileExt == "V1"  ) || (fileExt == "RAW"))                            { Read_V1_COSMOS(  FileName, delta, dataview ); }
             else if  ( fileExt == "V1C" )                                                   { Read_V1c_COSMOS( FileName, delta, dataview ); }
             else if (( fileExt == "MSD" ) || (fileExt == "MSEED"))                          { Read_MSD(        FileName, delta, dataview ); }
-            else if (  fileExt == "TXT" )                                                   { Read_TXT(        FileName, delta, dataview ); }
             else if (  fileExt == "ASC" )                                                   { Read_ASC(        FileName, delta, dataview ); }
-            else if (( fileExt == "AT2" ) || ( fileExt == "VT2" ) || ( fileExt == "DT2" ) ) { Read_PEER_Data(   FileName, delta, dataview); }
+            else if (( fileExt == "AT2" ) || ( fileExt == "VT2" ) || ( fileExt == "DT2" ) ) { Read_PEER_Data(  FileName, delta, dataview);  }
+            
             else if (  fileExt == "DAT" ) {
                 
                 // Check if it matches the '=>' sync character from your existing Read_DAT
@@ -209,10 +209,30 @@ async function Load_Files(ev) {
                 if (isType1) { Read_DAT_GEOSIG(FileName, delta, dataview);  } 
                 else         { Read_DAT_Free(  FileName, delta, dataview);  }
             }
+
+            else if (  fileExt == "TXT" ) { 
+                
+                if   (TXT_DAT_Diff(dataview)) { console.log("TXT"); Read_TXT(FileName, delta, dataview);        } 
+                else                          { console.log("DAT"); Read_DAT_Free(FileName, delta, dataview);   }
+            }
+
         });
     }
 
-    
+    // This function must NOT be async 
+    function TXT_DAT_Diff(dataview) {
+        const decoder = new TextDecoder("utf-8");
+        const text    = decoder.decode(new Uint8Array(dataview.buffer));
+
+        // Turkish earthquake record format
+        const Flag =
+            text.includes("STRONG GROUND MOTION RECORDS OF TURKIYE") ||
+            text.includes("STATION ID") ||
+            text.includes("SAMPLING INTERVAL");
+        
+        console.log(Flag)
+        return Flag
+    }    
     
 }
 //-------------------------------------------------------------------------------------------------------------
