@@ -978,6 +978,9 @@ function ChannelFSamp_Update(el) {
     // Delete Results for this channel beacuse the FSamp is changed by user 
     ChannelList[ChNum].DeleteResults();
 
+    ChannelList[ChNum].time  = ChannelList[ChNum].data.map((vv,ii) => ii / FSamp);
+
+
     // Update Plotly-Graphs if applicable
     if (IsElementExists(el.id.replace('FSamp_ID_','Div_ID_'))) { Plotly_Graph_Update(ChNum); }
 

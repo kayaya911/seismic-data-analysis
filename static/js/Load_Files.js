@@ -212,8 +212,8 @@ async function Load_Files(ev) {
 
             else if (  fileExt == "TXT" ) { 
                 
-                if   (TXT_DAT_Diff(dataview)) { console.log("TXT"); Read_TXT(FileName, delta, dataview);        } 
-                else                          { console.log("DAT"); Read_DAT_Free(FileName, delta, dataview);   }
+                if   (TXT_DAT_Diff(dataview)) { Read_TXT(FileName, delta, dataview);        } 
+                else                          { Read_DAT_Free(FileName, delta, dataview);   }
             }
 
         });
