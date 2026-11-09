@@ -995,29 +995,40 @@ async function Read_DAT_GEOSIG(FileName, delta, dataview) {
 }
 //-------------------------------------------------------------------------------------------------------------
 async function Read_DAT_Free(FileName, delta, dataview) {
-    
-    const decoder = new TextDecoder("utf-8");
-    const uint8   = new Uint8Array(dataview.buffer);
 
-    let start = 0;
+    const uint8 = new Uint8Array(dataview.buffer);
+
+    let decoder;
+
+    if (uint8[0] === 0xFF && uint8[1] === 0xFE) {
+        decoder = new TextDecoder("utf-16le");
+    }
+    else if (uint8[0] === 0xFE && uint8[1] === 0xFF) {
+        decoder = new TextDecoder("utf-16be");
+    }
+    else {
+        decoder = new TextDecoder("utf-8");
+    }
+
     let Data = [];
 
-    // 1. Scan the buffer for lines
-    for (let i = 0; i < uint8.length; i++) {
+    // Decode the ENTIRE file first
+    let text = decoder.decode(dataview.buffer);
 
-        // Look for newline character (LF = 10)
-        if (uint8[i] === 10 || i === uint8.length - 1) {
-            // Extract just this line's bytes and convert to string
-            let lineBytes = uint8.subarray(start, i);
-            let line = decoder.decode(lineBytes).trim();
-            
-            if (line.length > 0) {
-                // Split line into numbers
-                let values = line.split(/\s+/).map(Number);
-                Data.push(values);
-            }
-            start = i + 1;
-        }
+    // Split into lines
+    let lines = text.split(/\r?\n/);
+
+    for (let line of lines) {
+
+        line = line.trim();
+
+        if (line.length === 0) continue;
+
+        let values = line
+            .split(/\s+/)
+            .map(v => Number(v));
+
+        Data.push(values);
     }
 
     if (Data.length === 0) return;
