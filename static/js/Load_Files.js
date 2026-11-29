@@ -355,9 +355,9 @@ async function Add_To_Table(Channel) {
     
     Ch_text = "(Ch-" + Channel.ChNum + ") (" +  Channel.Orientation  + ") (" + Number(Channel.FSamp).toFixed(3).toString() + " Hz)"
     Code = ""
-    if (Channel.NetworkCode != undefined)             { Code = Code +  Channel.NetworkCode.trim() + "-"}
-    if (Channel.StationIdentifierCode != undefined)   { Code = Code +  Channel.StationIdentifierCode.trim() + "-"}
-    if (Channel.ChannelIdentifier != undefined)       { Code = Code +  Channel.ChannelIdentifier.trim()}
+    if (Channel.NetworkCode != undefined)             { Code = Code +  Channel.NetworkCode.trim() + "-"            }
+    if (Channel.StationIdentifierCode != undefined)   { Code = Code +  Channel.StationIdentifierCode.trim() + "-"  }
+    if (Channel.ChannelIdentifier != undefined)       { Code = Code +  Channel.ChannelIdentifier.trim()            }
     if (Code != "") {Ch_text = Ch_text + " (" + Code + ")"}
     label.textContent = Ch_text;
     label.setAttribute('for', 'FileTreeView_Checkbox_' + Channel.Unique_ID);
@@ -2639,9 +2639,9 @@ async function Read_MSD(FileName, delta, dataview) {
             else if (ChannelIdentifier[Ind][1] == 'K') { temp = TypeAndUnit(61);  }    // K: Temperature
             else if (ChannelIdentifier[Ind][1] == 'S') { temp = TypeAndUnit(31);  }    // S: Linear Strain
             else if (ChannelIdentifier[Ind][1] == 'V') { temp = TypeAndUnit(31);  }    // V: Volumetric Strain
-            else if ((ChannelIdentifier[Ind][1] == 'W') && (ChannelIdentifier[Ind][2] == 'S')) { temp = TypeAndUnit(51); }    // W: Wind - Speed
-            else if ((ChannelIdentifier[Ind][1] == 'W') && (ChannelIdentifier[Ind][2] == 'D')) { temp = TypeAndUnit(41); }    // D: Wind - Direction
-            else { temp = TypeAndUnit(1); }     // N: Accelerometer
+            else if ((ChannelIdentifier[Ind][1] == 'W') && (ChannelIdentifier[Ind][2] == 'S')) { temp = TypeAndUnit(51); }     // W: Wind - Speed
+            else if ((ChannelIdentifier[Ind][1] == 'W') && (ChannelIdentifier[Ind][2] == 'D')) { temp = TypeAndUnit(41); }     // D: Wind - Direction
+            else                                                                               { temp = TypeAndUnit(3);  }     // N: Accelerometer (cm/s2) assumed.
 
             // Start merging block-by-block
             for (jj=0; jj<d[Ind].length; jj++) { data.push(d[Ind][jj]); }
@@ -2684,8 +2684,6 @@ async function Read_MSD(FileName, delta, dataview) {
 
             temp2  = IntervalTypeAndUnit( 1 );   // Type And Unit number - refer to the list
 
-
-            
             // console.log(ChannelIdentifier[bN])
             // console.log(StationIdentifierCode[bN])
             // console.log(NetworkCode[bN])
@@ -2706,10 +2704,10 @@ async function Read_MSD(FileName, delta, dataview) {
             res.Unit                  = temp.Unit;
             res.UnitString            = temp.Unit_String;
             res.IntervalTypeAndUnit   = temp2.IntervalTypeAndUnit;    // Type And Unit number - refer to the list
-            res.IntervalType          = temp2.Type;           // (0-1)
-            res.IntervalTypeString    = temp2.Type_String;     // (Time, Spectral Period, etc.)
-            res.IntervalUnit          = temp2.Unit;           // (0-2)
-            res.IntervalUnitString    = temp2.Unit_String;     // (Second, DateTime, etc.)
+            res.IntervalType          = temp2.Type;                   // (0-1)
+            res.IntervalTypeString    = temp2.Type_String;            // (Time, Spectral Period, etc.)
+            res.IntervalUnit          = temp2.Unit;                   // (0-2)
+            res.IntervalUnitString    = temp2.Unit_String;            // (Second, DateTime, etc.)
             res.Duration              = time.at(-1);
             res.DateTime_End          = ComputeEndDateTime(res.DateTime, res.Duration); // Date&Time of the last sample in the record
             res.NumSamples            = data.length;
