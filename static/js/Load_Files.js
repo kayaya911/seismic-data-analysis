@@ -355,9 +355,9 @@ async function Add_To_Table(Channel) {
     
     Ch_text = "(Ch-" + Channel.ChNum + ") (" +  Channel.Orientation  + ") (" + Number(Channel.FSamp).toFixed(3).toString() + " Hz)"
     Code = ""
-    if (Channel.NetworkCode != undefined)             { Code = Code +  Channel.NetworkCode + "-"}
-    if (Channel.StationIdentifierCode != undefined)   { Code = Code +  Channel.StationIdentifierCode + "-"}
-    if (Channel.ChannelIdentifier != undefined)       { Code = Code +  Channel.ChannelIdentifier}
+    if (Channel.NetworkCode != undefined)             { Code = Code +  Channel.NetworkCode.trim() + "-"}
+    if (Channel.StationIdentifierCode != undefined)   { Code = Code +  Channel.StationIdentifierCode.trim() + "-"}
+    if (Channel.ChannelIdentifier != undefined)       { Code = Code +  Channel.ChannelIdentifier.trim()}
     if (Code != "") {Ch_text = Ch_text + " (" + Code + ")"}
     label.textContent = Ch_text;
     label.setAttribute('for', 'FileTreeView_Checkbox_' + Channel.Unique_ID);

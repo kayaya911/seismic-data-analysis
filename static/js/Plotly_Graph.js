@@ -1208,9 +1208,9 @@ async function Plotly_Create_Graph(Container_Id, Channel) {
     Span2.setAttribute('class', 'Plotly_Span_ChannelInfo');
     Span2_Info  = "(Ch-" + Channel.ChNum + ") (" +  Channel.Orientation  + ") (" + Number(Channel.FSamp).toFixed(3).toString() + " Hz)";
     Code = ""
-    if (Channel.NetworkCode != undefined)             { Code = Code +  Channel.NetworkCode + "-"}
-    if (Channel.StationIdentifierCode != undefined)   { Code = Code +  Channel.StationIdentifierCode + "-"}
-    if (Channel.ChannelIdentifier != undefined)       { Code = Code +  Channel.ChannelIdentifier}
+    if (Channel.NetworkCode != undefined)             { Code = Code +  Channel.NetworkCode.trim() + "-"}
+    if (Channel.StationIdentifierCode != undefined)   { Code = Code +  Channel.StationIdentifierCode.trim() + "-"}
+    if (Channel.ChannelIdentifier != undefined)       { Code = Code +  Channel.ChannelIdentifier.trim()}
     if (Code != "") {Span2_Info = Span2_Info + " (" + Code + ")"}
     Span2.innerHTML = Span2_Info;
 
