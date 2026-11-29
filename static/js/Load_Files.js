@@ -2630,9 +2630,9 @@ async function Read_MSD(FileName, delta, dataview) {
             // this.ChannelIdentifier[i][2]; // Instrument orientation (Z, N, E: Traditional (Vertical, North-South, East-West)
 
             // Determine Channel Type and Unit
-            if      (ChannelIdentifier[Ind][1] == 'H') { temp = TypeAndUnit(1);   }    // H: High-gain seismometer
-            else if (ChannelIdentifier[Ind][1] == 'L') { temp = TypeAndUnit(1);   }    // L: Low-gain seismometer
-            else if (ChannelIdentifier[Ind][1] == 'N') { temp = TypeAndUnit(1);   }    // N: Accelerometer
+            if      (ChannelIdentifier[Ind][1] == 'H') { temp = TypeAndUnit(13);  }    // H: High-gain seismometer
+            else if (ChannelIdentifier[Ind][1] == 'L') { temp = TypeAndUnit(13);  }    // L: Low-gain seismometer
+            else if (ChannelIdentifier[Ind][1] == 'N') { temp = TypeAndUnit(3);   }    // N: Accelerometer
             else if (ChannelIdentifier[Ind][1] == 'A') { temp = TypeAndUnit(122); }    // A: Tilt
             else if (ChannelIdentifier[Ind][1] == 'D') { temp = TypeAndUnit(81);  }    // D: Pressure
             else if (ChannelIdentifier[Ind][1] == 'I') { temp = TypeAndUnit(71);  }    // I: Humidity
@@ -2641,7 +2641,7 @@ async function Read_MSD(FileName, delta, dataview) {
             else if (ChannelIdentifier[Ind][1] == 'V') { temp = TypeAndUnit(31);  }    // V: Volumetric Strain
             else if ((ChannelIdentifier[Ind][1] == 'W') && (ChannelIdentifier[Ind][2] == 'S')) { temp = TypeAndUnit(51); }     // W: Wind - Speed
             else if ((ChannelIdentifier[Ind][1] == 'W') && (ChannelIdentifier[Ind][2] == 'D')) { temp = TypeAndUnit(41); }     // D: Wind - Direction
-            else                                                                               { temp = TypeAndUnit(3);  }     // N: Accelerometer (cm/s2) assumed.
+            else { temp = TypeAndUnit(1);  }     // N: Accelerometer (g)
 
             // Start merging block-by-block
             for (jj=0; jj<d[Ind].length; jj++) { data.push(d[Ind][jj]); }
