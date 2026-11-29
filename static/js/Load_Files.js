@@ -2717,9 +2717,9 @@ async function Read_MSD(FileName, delta, dataview) {
             res.delt                  = delt;
             res.data                  = data;
             res.time                  = time;
-            res.NetworkCode           = NetworkCode[i];
-            res.StationIdentifierCode = StationIdentifierCode[i];
-            res.ChannelIdentifier     = ChannelIdentifier[i];
+            res.NetworkCode           = NetworkCode[Ind];
+            res.StationIdentifierCode = StationIdentifierCode[Ind];
+            res.ChannelIdentifier     = ChannelIdentifier[Ind];
 
             // Calculate Statictics
             temp         = Statistics(res.data, res.ScaleFactor);
