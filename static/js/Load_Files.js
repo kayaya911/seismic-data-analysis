@@ -9,42 +9,46 @@ class Channel {
 
         let Unique_ID = Generate_Unique_ID();
 
-        this.FileName             = undefined;         // FileName
-        this.ChNum                = undefined;         // Channel number
-        this.Unique_ID            = Unique_ID;         // Unique ID of CheckBox
-        this.TableName            = undefined;         // TableName where the channel information will be listed. It is the name of the file where "-" and "." in the FileName are replaced by "_"
-        this.FileListName         = undefined;         // FileListName where the channel information will be listed. It is the name of the file where "-" and "." in the FileName are replaced by "_" also _FileList indicator
-        this.PlotGraph            = false;             // Whether this channel is selected by the user for plotting or not (true / false)
-        this.Selected             = true;              // Whether this channel is selected by the user or not (true / false)
-        this.NumSamples           = undefined;         // Number of digitized data points
-        this.ScaleFactor          = undefined;         // User Scale Factor - Taken 1.0 if not specified
-        this.Orientation          = undefined;         // Orientation
-        this.DateTime             = undefined;         // Date&Time of the first sample in the record
-        this.DateTime_End         = undefined;         // Date&Time of the last sample in the record
-        this.Duration             = undefined;         // Total duration in seconds
-        this.Lat                  = undefined;         // Latitude coordinate of the sensor
-        this.Long                 = undefined;         // Longitude coordinate of the sensor
-        this.FSamp                = undefined;         // Sampling Frequency in Hz
-        this.delt                 = undefined;         // Time interval of the digitized record in seconds
-        this.TypeAndUnits         = undefined;         // Type And Unit number - refer to the list
-        this.Type                 = undefined;         // Type of the channel (0 - 9)
-        this.TypeString           = undefined;         // String version of the type of the channel (e.g., acceleration, velocity, etc.)
-        this.Unit                 = undefined;         // Unit of the channel (0 - 23)
-        this.UnitString           = undefined;         // String version of the unit (e.g., g, m/s, etc.)
-        this.IntervalTypeAndUnit  = undefined;         // Type And Unit number - refer to the list
-        this.IntervalType         = undefined;         // (0-2)
-        this.IntervalTypeString   = undefined;         // (Time, Period, etc.)
-        this.IntervalUnit         = undefined;         // (0-4)
-        this.IntervalUnitString   = undefined;         // (Second, UTC, etc.)
-        this.RMS                  = undefined;         // RMS value of digitized raw data
-        this.Peak                 = undefined;         // Peak value of digitized raw data
-        this.Mean                 = undefined;         // Mean value of digitized raw data
-        this.Residual             = undefined;         // Residual of digitized raw data  - last value of digitized raw data
-        this.InstFreq             = undefined;         // Natural frequency of transducer (in Hz).
-        this.InstPeriod           = undefined;         // Natural period of transducer (in seconds).
-        this.InstDamp             = undefined;         // Damping ratio of transducer (fraction of critical).
-        this.data                 = undefined;         // Digitized data
-        this.time                 = undefined;         // Time array of the digitized data - starts from time zero.
+        this.FileName              = undefined;         // FileName
+        this.ChNum                 = undefined;         // Channel number
+        this.Unique_ID             = Unique_ID;         // Unique ID of CheckBox
+        this.TableName             = undefined;         // TableName where the channel information will be listed. It is the name of the file where "-" and "." in the FileName are replaced by "_"
+        this.FileListName          = undefined;         // FileListName where the channel information will be listed. It is the name of the file where "-" and "." in the FileName are replaced by "_" also _FileList indicator
+        this.PlotGraph             = false;             // Whether this channel is selected by the user for plotting or not (true / false)
+        this.Selected              = true;              // Whether this channel is selected by the user or not (true / false)
+        this.NumSamples            = undefined;         // Number of digitized data points
+        this.ScaleFactor           = undefined;         // User Scale Factor - Taken 1.0 if not specified
+        this.Orientation           = undefined;         // Orientation
+        this.DateTime              = undefined;         // Date&Time of the first sample in the record
+        this.DateTime_End          = undefined;         // Date&Time of the last sample in the record
+        this.Duration              = undefined;         // Total duration in seconds
+        this.Lat                   = undefined;         // Latitude coordinate of the sensor
+        this.Long                  = undefined;         // Longitude coordinate of the sensor
+        this.FSamp                 = undefined;         // Sampling Frequency in Hz
+        this.delt                  = undefined;         // Time interval of the digitized record in seconds
+        this.TypeAndUnits          = undefined;         // Type And Unit number - refer to the list
+        this.Type                  = undefined;         // Type of the channel (0 - 9)
+        this.TypeString            = undefined;         // String version of the type of the channel (e.g., acceleration, velocity, etc.)
+        this.Unit                  = undefined;         // Unit of the channel (0 - 23)
+        this.UnitString            = undefined;         // String version of the unit (e.g., g, m/s, etc.)
+        this.IntervalTypeAndUnit   = undefined;         // Type And Unit number - refer to the list
+        this.IntervalType          = undefined;         // (0-2)
+        this.IntervalTypeString    = undefined;         // (Time, Period, etc.)
+        this.IntervalUnit          = undefined;         // (0-4)
+        this.IntervalUnitString    = undefined;         // (Second, UTC, etc.)
+        this.RMS                   = undefined;         // RMS value of digitized raw data
+        this.Peak                  = undefined;         // Peak value of digitized raw data
+        this.Mean                  = undefined;         // Mean value of digitized raw data
+        this.Residual              = undefined;         // Residual of digitized raw data  - last value of digitized raw data
+        this.InstFreq              = undefined;         // Natural frequency of transducer (in Hz).
+        this.InstPeriod            = undefined;         // Natural period of transducer (in seconds).
+        this.InstDamp              = undefined;         // Damping ratio of transducer (fraction of critical).
+        this.data                  = undefined;         // Digitized data
+        this.time                  = undefined;         // Time array of the digitized data - starts from time zero.
+
+        this.ChannelIdentifier     = undefined;
+        this.NetworkCode           = undefined;
+        this.StationIdentifierCode = undefined;
         
         this.Results = { 
             Filter: [],
@@ -244,7 +248,7 @@ async function Add_To_Table(Channel) {
 
     // Declare variables
     let table1, table2, numOfRows, numOfCols, chk, th, td, row, cell, select, Type_ID, opt, i, j;
-    let Type_List, Unit_List, Unit_ID, Scale_ID, FSamp_ID, input;
+    let Type_List, Unit_List, Unit_ID, Scale_ID, FSamp_ID, input, Ch_text, Code;
     let UL_el, li_el, label, checkbox1, checkbox2, divCount
 
     // Get the list of TypeList and UnitList
@@ -349,7 +353,13 @@ async function Add_To_Table(Channel) {
     checkbox2.checked    = false;
     checkbox2.setAttribute('onclick',   'Toggle_Sidebar_Checkbox_For_PlotGraph(this)' );
     
-    label.textContent = "(Ch-" + Channel.ChNum + ") (" +  Channel.Orientation  + ") (" + Number(Channel.FSamp).toFixed(3).toString() + " Hz)";
+    Ch_text = "(Ch-" + Channel.ChNum + ") (" +  Channel.Orientation  + ") (" + Number(Channel.FSamp).toFixed(3).toString() + " Hz)"
+    Code = ""
+    if (Channel.NetworkCode != undefined)             { Code = Code +  Channel.NetworkCode + "-"}
+    if (Channel.StationIdentifierCode != undefined)   { Code = Code +  Channel.StationIdentifierCode + "-"}
+    if (Channel.ChannelIdentifier != undefined)       { Code = Code +  Channel.ChannelIdentifier}
+    if (Code != "") {Ch_text = Ch_text + " (" + Code + ")"}
+    label.textContent = Ch_text;
     label.setAttribute('for', 'FileTreeView_Checkbox_' + Channel.Unique_ID);
     label.setAttribute('class', 'LabelClass');
     label.setAttribute('ondblclick', 'Channel_DoubleClick(this)' );
@@ -2674,31 +2684,42 @@ async function Read_MSD(FileName, delta, dataview) {
 
             temp2  = IntervalTypeAndUnit( 1 );   // Type And Unit number - refer to the list
 
+
+            
+            // console.log(ChannelIdentifier[bN])
+            // console.log(StationIdentifierCode[bN])
+            // console.log(NetworkCode[bN])
+            // console.log("---------")
+
+            
             // Populate channel
-            res.FileName            = FileName;
-            res.TableName           = FileName.replace(/[-.]/g, '_');
-            res.FileListName        = 'FileList_' + res.TableName;
-            res.DateTime            = DateTime;
-            res.Orientation         = ChannelIdentifier[Ind];
-            res.ScaleFactor         = 1;
-            res.ChNum               = i;
-            res.TypeAndUnits        = temp.TypeAndUnit;
-            res.Type                = temp.Type;
-            res.TypeString          = temp.Type_String;
-            res.Unit                = temp.Unit;
-            res.UnitString          = temp.Unit_String;
-            res.IntervalTypeAndUnit = temp2.IntervalTypeAndUnit;    // Type And Unit number - refer to the list
-            res.IntervalType        = temp2.Type;           // (0-1)
-            res.IntervalTypeString  = temp2.Type_String;     // (Time, Spectral Period, etc.)
-            res.IntervalUnit        = temp2.Unit;           // (0-2)
-            res.IntervalUnitString  = temp2.Unit_String;     // (Second, DateTime, etc.)
-            res.Duration            = time.at(-1);
-            res.DateTime_End        = ComputeEndDateTime(res.DateTime, res.Duration); // Date&Time of the last sample in the record
-            res.NumSamples          = data.length;
-            res.FSamp               = FSamp;
-            res.delt                = delt;
-            res.data                = data;
-            res.time                = time;
+            res.FileName              = FileName;
+            res.TableName             = FileName.replace(/[-.]/g, '_');
+            res.FileListName          = 'FileList_' + res.TableName;
+            res.DateTime              = DateTime;
+            res.Orientation           = ChannelIdentifier[Ind];
+            res.ScaleFactor           = 1;
+            res.ChNum                 = i;
+            res.TypeAndUnits          = temp.TypeAndUnit;
+            res.Type                  = temp.Type;
+            res.TypeString            = temp.Type_String;
+            res.Unit                  = temp.Unit;
+            res.UnitString            = temp.Unit_String;
+            res.IntervalTypeAndUnit   = temp2.IntervalTypeAndUnit;    // Type And Unit number - refer to the list
+            res.IntervalType          = temp2.Type;           // (0-1)
+            res.IntervalTypeString    = temp2.Type_String;     // (Time, Spectral Period, etc.)
+            res.IntervalUnit          = temp2.Unit;           // (0-2)
+            res.IntervalUnitString    = temp2.Unit_String;     // (Second, DateTime, etc.)
+            res.Duration              = time.at(-1);
+            res.DateTime_End          = ComputeEndDateTime(res.DateTime, res.Duration); // Date&Time of the last sample in the record
+            res.NumSamples            = data.length;
+            res.FSamp                 = FSamp;
+            res.delt                  = delt;
+            res.data                  = data;
+            res.time                  = time;
+            res.NetworkCode           = NetworkCode[i];
+            res.StationIdentifierCode = StationIdentifierCode[i];
+            res.ChannelIdentifier     = ChannelIdentifier[i];
 
             // Calculate Statictics
             temp         = Statistics(res.data, res.ScaleFactor);

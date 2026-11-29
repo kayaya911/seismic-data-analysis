@@ -1181,7 +1181,7 @@ async function Plotly_Create_Graph(Container_Id, Channel) {
     // This function create a new div-element that contains the Plotly-graph and the InforDiv 
 
     //Decleration of variables 
-    let SubContainer, PlotlyDiv, InfoDiv, Span1, Span2, Table, Span2_Info
+    let SubContainer, PlotlyDiv, InfoDiv, Span1, Span2, Table, Span2_Info, Code
 
     // Create a div-element that will contain the following two  div-elements
     // The first div-element is to host Plotly-graph
@@ -1207,6 +1207,11 @@ async function Plotly_Create_Graph(Container_Id, Channel) {
     Span2 = document.createElement('span');
     Span2.setAttribute('class', 'Plotly_Span_ChannelInfo');
     Span2_Info  = "(Ch-" + Channel.ChNum + ") (" +  Channel.Orientation  + ") (" + Number(Channel.FSamp).toFixed(3).toString() + " Hz)";
+    Code = ""
+    if (Channel.NetworkCode != undefined)             { Code = Code +  Channel.NetworkCode + "-"}
+    if (Channel.StationIdentifierCode != undefined)   { Code = Code +  Channel.StationIdentifierCode + "-"}
+    if (Channel.ChannelIdentifier != undefined)       { Code = Code +  Channel.ChannelIdentifier}
+    if (Code != "") {Span2_Info = Span2_Info + " (" + Code + ")"}
     Span2.innerHTML = Span2_Info;
 
     // Create a Table
